@@ -4,11 +4,13 @@ import { getSiteLogoUrl } from '@/lib/site-settings';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request, { params }: { params: Promise<{ size: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ size: string }> }) {
   const { size: requestedSize } = await params;
   const size = Number(requestedSize);
   if (![180, 192, 512].includes(size)) return new Response('Not found', { status: 404 });
 
+  const maskable = new URL(request.url).searchParams.get('maskable') === '1';
+  const contentScale = maskable ? 0.6 : 0.76;
   let logoData: string | null = null;
   const logoUrl = await getSiteLogoUrl();
   if (logoUrl) {
@@ -21,18 +23,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ siz
           logoData = `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`;
         }
       }
-    } catch { /* Show the default icon when the uploaded image is unavailable. */ }
+    } catch { /* Use the default mark when the uploaded image is unavailable. */ }
   }
 
   return new ImageResponse(
     createElement('div', {
       style: {
         width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: '#ff5500', borderRadius: size * 0.18,
+        background: '#ff5500', borderRadius: maskable ? 0 : size * 0.18,
       },
     }, logoData
-      ? createElement('img', { src: logoData, width: Math.round(size * 0.76), height: Math.round(size * 0.76), style: { objectFit: 'contain' } })
-      : createElement('span', { style: { fontSize: size * 0.63, color: '#fff' } }, '♫')),
+      ? createElement('img', { src: logoData, width: Math.round(size * contentScale), height: Math.round(size * contentScale), style: { objectFit: 'contain' } })
+      : createElement('span', { style: { fontSize: size * contentScale * 0.82, color: '#fff' } }, '♫')),
     { width: size, height: size, headers: { 'Cache-Control': 'public, max-age=300' } },
   );
 }
