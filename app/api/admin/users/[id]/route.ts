@@ -8,51 +8,41 @@ function adminRedirect(request: Request, state: string) {
   return NextResponse.redirect(url, { status: 303 });
 }
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.redirect(new URL('/login', request.url), { status: 303 });
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, status')
-    .eq('id', user.id)
-    .maybeSingle();
-
+  const { data: profile } = await supabase.from('profiles').select('role, status').eq('id', user.id).maybeSingle();
   if (profile?.role !== 'admin' || profile?.status !== 'active') return new NextResponse('Forbidden', { status: 403 });
   if (!isSupabaseAdminConfigured) return adminRedirect(request, 'error');
 
   const formData = await request.formData();
   const action = String(formData.get('action') ?? '');
-  if (action !== 'suspend' && action !== 'activate') return new NextResponse('Bad Request', { status: 400 });
+  if (!['suspend', 'activate', 'temporary_password'].includes(action)) return new NextResponse('Bad Request', { status: 400 });
   if (id === user.id && action === 'suspend') return adminRedirect(request, 'self');
 
   const admin = createAdminSupabaseClient();
-  const { data: target, error: targetError } = await admin
-    .from('profiles')
-    .select('id, username, role, status')
-    .eq('id', id)
-    .maybeSingle();
-
+  const { data: target, error: targetError } = await admin.from('profiles').select('id, username, role, status').eq('id', id).maybeSingle();
   if (targetError || !target) return adminRedirect(request, 'missing');
+
+  if (action === 'temporary_password') {
+    const temporaryPassword = String(formData.get('temporaryPassword') ?? '');
+    if (temporaryPassword.length < 12 || temporaryPassword.length > 128) return adminRedirect(request, 'password_invalid');
+    const { error: passwordError } = await admin.auth.admin.updateUserById(id, { password: temporaryPassword });
+    if (passwordError) return adminRedirect(request, 'error');
+    const { error: flagError } = await admin.from('profiles').update({ must_change_password: true }).eq('id', id);
+    if (flagError) return adminRedirect(request, 'error');
+    return adminRedirect(request, 'password_reset');
+  }
 
   if (action === 'suspend') {
     if (target.role === 'admin' && target.status === 'active') {
-      const { count } = await admin
-        .from('profiles')
-        .select('id', { count: 'exact', head: true })
-        .eq('role', 'admin')
-        .eq('status', 'active');
+      const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'admin').eq('status', 'active');
       if ((count ?? 0) <= 1) return adminRedirect(request, 'last_admin');
     }
-
     const { error: banError } = await admin.auth.admin.updateUserById(id, { ban_duration: '876000h' });
     if (banError) return adminRedirect(request, 'error');
-
     const { error: statusError } = await admin.from('profiles').update({ status: 'suspended' }).eq('id', id);
     if (statusError) {
       await admin.auth.admin.updateUserById(id, { ban_duration: 'none' });
@@ -63,12 +53,10 @@ export async function POST(
 
   const { error: statusError } = await admin.from('profiles').update({ status: 'active' }).eq('id', id);
   if (statusError) return adminRedirect(request, 'error');
-
   const { error: unbanError } = await admin.auth.admin.updateUserById(id, { ban_duration: 'none' });
   if (unbanError) {
     await admin.from('profiles').update({ status: 'suspended' }).eq('id', id);
     return adminRedirect(request, 'error');
   }
-
   return adminRedirect(request, 'activated');
 }
