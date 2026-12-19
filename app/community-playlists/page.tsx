@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { publicPlaylistSelect, publishedItems, type PublicPlaylist } from '@/lib/public-playlists';
+import { getCachedPublicPlaylists, publishedItems, type PublicPlaylist } from '@/lib/public-playlists';
 
 export const metadata: Metadata = { title: 'قوائم المجتمع' };
 
@@ -9,12 +9,11 @@ export default async function CommunityPlaylistsPage({ searchParams }: { searchP
   const raw = Number((await searchParams).page);
   const page = Number.isSafeInteger(raw) && raw > 0 ? Math.min(raw, 10000) : 1;
   const pageSize = 18;
-  const supabase = await createServerSupabaseClient();
+  const [supabase, { data, count }] = await Promise.all([
+    createServerSupabaseClient(),
+    getCachedPublicPlaylists(page, pageSize),
+  ]);
   const { data: { user } } = await supabase.auth.getUser();
-  const { data, count } = await supabase.from('playlists')
-    .select(publicPlaylistSelect, { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range((page - 1) * pageSize, page * pageSize - 1);
   const playlists = (data ?? []) as unknown as PublicPlaylist[];
   const ready = playlists.map((playlist) => ({ playlist, items: publishedItems(playlist) }));
 
