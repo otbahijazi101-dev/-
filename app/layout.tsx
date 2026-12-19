@@ -14,6 +14,7 @@ import './soundcloud.css';
 import './mobile-polish.css';
 import './brand-playlists.css';
 import './listening-refresh.css';
+import './visual-refresh.css';
 import { SiteHeader } from '@/components/site-header';
 import { RadioPlayer } from '@/components/radio-player';
 import { TrackTapController } from '@/components/track-tap-controller';
