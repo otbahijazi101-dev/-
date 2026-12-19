@@ -20,5 +20,5 @@ export async function POST(request: Request) {
     const { error: flagError } = await createAdminSupabaseClient().from('profiles').update({ must_change_password: false }).eq('id', user.id);
     if (flagError) return new NextResponse('تم تحديث كلمة المرور لكن تعذر إكمال حالة الحساب. تواصل مع الإدارة.', { status: 500 });
   }
-  return NextResponse.redirect(new URL('/account?password=changed', request.url), { status: 303 });
+  return NextResponse.redirect(new URL('/account?password=saved', request.url), { status: 303 });
 }
