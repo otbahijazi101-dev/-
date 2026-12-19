@@ -23,15 +23,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (id === user.id && action === 'suspend') return adminRedirect(request, 'self');
 
   const admin = createAdminSupabaseClient();
-  const { data: target, error: targetError } = await admin.from('profiles').select('id, username, role, status').eq('id', id).maybeSingle();
+  const { data: target, error: targetError } = await admin.from('profiles').select('id, username, role, status, password_reset_at').eq('id', id).maybeSingle();
   if (targetError || !target) return adminRedirect(request, 'missing');
 
   if (action === 'temporary_password') {
+    const lastReset = target.password_reset_at ? new Date(target.password_reset_at).getTime() : 0;
+    if (Date.now() - lastReset < 60_000) return adminRedirect(request, 'password_rate_limited');
     const temporaryPassword = String(formData.get('temporaryPassword') ?? '');
     if (temporaryPassword.length < 12 || temporaryPassword.length > 128) return adminRedirect(request, 'password_invalid');
     const { error: passwordError } = await admin.auth.admin.updateUserById(id, { password: temporaryPassword });
     if (passwordError) return adminRedirect(request, 'error');
-    const { error: flagError } = await admin.from('profiles').update({ must_change_password: true }).eq('id', id);
+    const { error: flagError } = await admin.from('profiles').update({ must_change_password: true, password_reset_at: new Date().toISOString() }).eq('id', id);
     if (flagError) return adminRedirect(request, 'error');
     return adminRedirect(request, 'password_reset');
   }
