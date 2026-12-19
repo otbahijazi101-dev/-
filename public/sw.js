@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'radio-shell-v4';
+const SHELL_CACHE = 'radio-shell-v5';
 const STATIC_CACHE = 'radio-static-v3';
 const OFFLINE_CACHE = 'radio-offline-media-v1';
 const OFFLINE_PAGE = '/offline.html';
@@ -6,7 +6,7 @@ const OFFLINE_PAGE = '/offline.html';
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await cache.addAll([OFFLINE_PAGE, '/manifest.webmanifest', '/api/branding/icon/192', '/api/branding/icon/512']);
+    await cache.addAll([OFFLINE_PAGE, '/manifest.webmanifest', '/api/branding/icon/192', '/api/branding/icon/512', '/api/branding/icon/512?maskable=1']);
     self.skipWaiting();
   })());
 });
@@ -31,7 +31,7 @@ async function serveOfflineMedia(request) {
 
   const buffer = await cached.arrayBuffer();
   const bytes = buffer.byteLength;
-  const match = /bytes=(\d+)-(\d*)/.exec(range);
+  const match = /bytes=(\\d+)-(\\d*)/.exec(range);
   if (!match) return cached;
 
   const start = Number(match[1]);
@@ -52,7 +52,6 @@ async function serveOfflineMedia(request) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
 
   if (url.origin === self.location.origin && url.pathname.startsWith('/offline-media/')) {
@@ -62,9 +61,8 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      try {
-        return await fetch(request);
-      } catch {
+      try { return await fetch(request); }
+      catch {
         const cache = await caches.open(SHELL_CACHE);
         return (await cache.match(OFFLINE_PAGE)) || new Response('Offline', { status: 503 });
       }
