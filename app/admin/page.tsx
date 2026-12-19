@@ -28,6 +28,7 @@ type AdminUser = {
   role: 'user' | 'admin';
   status: 'active' | 'suspended';
   created_at: string;
+  must_change_password?: boolean;
 };
 
 function creatorLabel(owner: AdminTrack['owner']) {
@@ -68,7 +69,7 @@ export default async function AdminPage({
       .order('created_at', { ascending: true }),
     supabase
       .from('profiles')
-      .select('id, username, display_name, role, status, created_at')
+      .select('id, username, display_name, role, status, created_at, must_change_password')
       .order('created_at', { ascending: false })
       .limit(200),
     supabase.from('tracks').select('owner_id'),
@@ -104,7 +105,9 @@ export default async function AdminPage({
         {userAction === 'self' ? <div className="form-alert">لا يمكنك إيقاف حسابك الإداري من هنا.</div> : null}
         {userAction === 'last_admin' ? <div className="form-alert">لا يمكن إيقاف آخر أدمن فعّال.</div> : null}
         {userAction === 'missing' ? <div className="form-alert">الحساب المطلوب غير موجود.</div> : null}
-        {userAction === 'error' ? <div className="form-alert">تعذر تغيير حالة الحساب. لم يتم اعتماد تغيير جزئي.</div> : null}
+        {userAction === 'error' ? <div className="form-alert">تعذر تنفيذ العملية. لم يتم اعتماد تغيير جزئي.</div> : null}
+        {userAction === 'password_reset' ? <div className="form-alert form-success">تم تعيين كلمة المرور المؤقتة. سيُطلب من المستخدم تغييرها عند الدخول التالي.</div> : null}
+        {userAction === 'password_invalid' ? <div className="form-alert">يجب أن تتكون كلمة المرور المؤقتة من 12 إلى 128 حرفًا.</div> : null}
 
         <div className="panel settings-panel">
           <div className="admin-card">
@@ -174,13 +177,20 @@ export default async function AdminPage({
                       {account.status === 'active' ? 'فعّال' : 'موقوف'}
                     </span>
                     {ownAccount ? <span className="admin-self-label">حسابك</span> : (
-                      <form action={`/api/admin/users/${account.id}`} method="post">
-                        {account.status === 'active' ? (
-                          <button className="button button-danger button-small" name="action" value="suspend" type="submit">إيقاف الحساب</button>
-                        ) : (
-                          <button className="button button-dark button-small" name="action" value="activate" type="submit">إعادة التفعيل</button>
-                        )}
-                      </form>
+                      <div className="admin-user-actions-stack">
+                        <form action={`/api/admin/users/${account.id}`} method="post">
+                          {account.status === 'active' ? (
+                            <button className="button button-danger button-small" name="action" value="suspend" type="submit">إيقاف الحساب</button>
+                          ) : (
+                            <button className="button button-dark button-small" name="action" value="activate" type="submit">إعادة التفعيل</button>
+                          )}
+                        </form>
+                        <form action={`/api/admin/users/${account.id}`} method="post" className="admin-temp-password-form">
+                          <input name="temporaryPassword" type="password" minLength={12} maxLength={128} autoComplete="new-password" placeholder="كلمة مرور مؤقتة (12+)" required />
+                          <button className="button button-ghost button-small" name="action" value="temporary_password" type="submit">تعيين مؤقتة</button>
+                        </form>
+                        {account.must_change_password ? <small>بانتظار تغيير كلمة المرور</small> : null}
+                      </div>
                     )}
                   </div>
                 </article>
