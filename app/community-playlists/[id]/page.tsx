@@ -7,9 +7,23 @@ import { SharePlaylistButton } from '@/components/share-playlist-button';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { playablePlaylist, publicPlaylistSelect, publishedItems, type PublicPlaylist } from '@/lib/public-playlists';
 
-export const metadata: Metadata = { title: 'قائمة تشغيل' };
+type PageProps = { params: Promise<{ id: string }> };
 
-export default async function CommunityPlaylistPage({ params }: { params: Promise<{ id: string }> }) {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { title: 'قائمة غير موجودة' };
+  const supabase = await createServerSupabaseClient();
+  const { data } = await supabase.from('playlists').select('title').eq('id', id).maybeSingle();
+  const title = data?.title || 'قائمة تشغيل';
+  return {
+    title,
+    description: `استكشف قائمة التشغيل «${title}» على راديو.`,
+    openGraph: { title, description: `استكشف قائمة التشغيل «${title}» على راديو.`, type: 'website' },
+    twitter: { card: 'summary_large_image', title, description: `استكشف قائمة التشغيل «${title}» على راديو.` },
+  };
+}
+
+export default async function CommunityPlaylistPage({ params }: PageProps) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createServerSupabaseClient();
