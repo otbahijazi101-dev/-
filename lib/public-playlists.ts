@@ -1,6 +1,9 @@
 import 'server-only';
 
 import type { RadioItem } from '@/components/radio-player';
+import { unstable_cache } from 'next/cache';
+import { createClient } from '@supabase/supabase-js';
+import { supabasePublishableKey, supabaseUrl } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export type PublicPlaylistTrack = {
@@ -50,3 +53,24 @@ export async function playablePlaylist(
     } satisfies RadioItem;
   }))).filter((item): item is RadioItem => item !== null);
 }
+
+
+/**
+ * Cache only anonymous, publicly readable playlist rows. Authenticated session
+ * data and expiring signed media URLs are deliberately generated elsewhere.
+ */
+export const getCachedPublicPlaylists = unstable_cache(
+  async (page: number, pageSize: number) => {
+    if (!supabaseUrl || !supabasePublishableKey) return { data: [], count: 0 };
+    const publicClient = createClient(supabaseUrl, supabasePublishableKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data, count } = await publicClient.from('playlists')
+      .select(publicPlaylistSelect, { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range((page - 1) * pageSize, page * pageSize - 1);
+    return { data: data ?? [], count: count ?? 0 };
+  },
+  ['radio-public-community-playlists-v1'],
+  { revalidate: 60, tags: ['community-playlists'] },
+);
