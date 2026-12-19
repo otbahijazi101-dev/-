@@ -19,6 +19,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     icons: [
       { src: '/api/branding/icon/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/api/branding/icon/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/api/branding/icon/512?maskable=1', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }
