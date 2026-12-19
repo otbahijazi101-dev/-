@@ -439,3 +439,13 @@ h3,
     animation: none !important;
   }
 }
+
+
+/* Override dark-theme input defaults for the header search only. */
+.header-search input {
+  background: #fff !important;
+  color: #171717 !important;
+  -webkit-text-fill-color: #171717 !important;
+  border-color: #d5d5d5 !important;
+}
+.header-search input::placeholder { color: #777 !important; opacity: 1 !important; }
