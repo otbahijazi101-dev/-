@@ -19,7 +19,7 @@ export default async function LoginPage({
         <h1>أهلًا بعودتك</h1>
         <p className="form-intro">ادخل باسم المستخدم وكلمة المرور. ويمكن لحساب الأدمن الحالي الدخول بالبريد الإلكتروني أيضًا.</p>
         {reset === '1' ? <div className="form-alert">تم تغيير كلمة المرور بنجاح. يمكنك الدخول الآن.</div> : null}
-        {error ? <div className="form-alert">{error}</div> : null}
+        {error ? <div className="form-alert">{error === 'reset_link_invalid' ? 'رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.' : error}</div> : null}
         <form className="stack-form" action="/api/auth/login" method="post">
           <label>
             <span>اسم المستخدم أو البريد الإلكتروني</span>
@@ -32,7 +32,7 @@ export default async function LoginPage({
           <button className="button button-dark button-wide" type="submit">دخول</button>
         </form>
         <p className="auth-switch">ليس لديك حساب؟ <Link href="/register">أنشئ حسابًا</Link></p>
-        <p className="auth-switch">نسيت كلمة المرور؟ يمكنك <Link href="/register">إنشاء حساب جديد</Link>. ستبقى ملفاتك السابقة في حسابك القديم ولن تظهر في الحساب الجديد.</p>
+        <p className="auth-switch"><Link href="/forgot-password">نسيت كلمة المرور؟ استعدها بالبريد الإلكتروني</Link></p><p className="auth-switch">إذا كان حسابك باسم مستخدم فقط، تواصل مع مدير المنصة للحصول على كلمة مرور مؤقتة.</p>
       </div>
     </section>
   );

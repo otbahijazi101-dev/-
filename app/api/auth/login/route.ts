@@ -11,65 +11,36 @@ function withError(request: Request, message: string) {
 }
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured) {
-    return withError(request, 'لم يتم ربط قاعدة بيانات الراديو بعد.');
-  }
-
+  if (!isSupabaseConfigured) return withError(request, 'لم يتم ربط قاعدة بيانات الراديو بعد.');
   const formData = await request.formData();
   const rawIdentifier = String(formData.get('username') ?? '').trim();
   const password = String(formData.get('password') ?? '');
-
-  if (!rawIdentifier || !password) {
-    return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
-  }
+  if (!rawIdentifier || !password) return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
 
   const supabase = await createServerSupabaseClient();
   let email: string;
-
   if (rawIdentifier.includes('@')) {
     email = rawIdentifier.toLocaleLowerCase('en-US');
   } else {
     const usernameResult = validateUsername(rawIdentifier);
-    if (!usernameResult.ok) {
-      return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
-    }
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('username', usernameResult.username)
-      .maybeSingle();
-
+    if (!usernameResult.ok) return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
+    const { data: profile } = await supabase.from('profiles').select('id').eq('username', usernameResult.username).maybeSingle();
     if (profile && isSupabaseAdminConfigured) {
       const admin = createAdminSupabaseClient();
-      const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(profile.id);
-
-      if (authUserError || !authUser.user?.email) {
-        return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
-      }
-
+      const { data: authUser, error } = await admin.auth.admin.getUserById(profile.id);
+      if (error || !authUser.user?.email) return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
       email = authUser.user.email;
-    } else {
-      email = usernameToInternalEmail(usernameResult.username);
-    }
+    } else email = usernameToInternalEmail(usernameResult.username);
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.user) return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
 
-  if (error || !data.user) {
-    return withError(request, 'اسم المستخدم أو البريد أو كلمة المرور غير صحيحة.');
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('status')
-    .eq('id', data.user.id)
-    .maybeSingle();
-
+  const { data: profile } = await supabase.from('profiles').select('status, must_change_password').eq('id', data.user.id).maybeSingle();
   if (profile?.status === 'suspended') {
     await supabase.auth.signOut();
     return withError(request, 'هذا الحساب موقوف حاليًا.');
   }
-
+  if (profile?.must_change_password) return NextResponse.redirect(new URL('/change-password', request.url), { status: 303 });
   return NextResponse.redirect(new URL('/', request.url), { status: 303 });
 }
