@@ -31,7 +31,7 @@ async function serveOfflineMedia(request) {
 
   const buffer = await cached.arrayBuffer();
   const bytes = buffer.byteLength;
-  const match = /bytes=(\\d+)-(\\d*)/.exec(range);
+  const match = /bytes=(\d+)-(\d*)/.exec(range);
   if (!match) return cached;
 
   const start = Number(match[1]);
