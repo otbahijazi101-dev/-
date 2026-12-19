@@ -20,6 +20,8 @@ import { TrackTapController } from '@/components/track-tap-controller';
 import { PwaRegister } from '@/components/pwa-register';
 import { getSiteName } from '@/lib/site-settings';
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://radio-rose-three.vercel.app';
+
 export const viewport: Viewport = {
   themeColor: '#ff5500',
   colorScheme: 'light',
@@ -27,23 +29,36 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteName = await getSiteName();
+  const description = 'مساحة مفتوحة للاستماع والمشاهدة ومشاركة المحتوى بعد المراجعة. اكتشف المقاطع الصوتية والمرئية وقوائم المجتمع.';
 
   return {
-    title: {
-      default: siteName,
-      template: `%s | ${siteName}`,
-    },
-    description: 'مساحة مفتوحة للاستماع والمشاهدة ومشاركة المحتوى بعد المراجعة.',
+    metadataBase: new URL(siteUrl),
+    title: { default: siteName, template: `%s | ${siteName}` },
+    applicationName: siteName,
+    description,
     manifest: '/manifest.webmanifest',
     icons: {
-      icon: [{ url: '/api/branding/icon/192', sizes: '192x192', type: 'image/png' }],
+      icon: [
+        { url: '/api/branding/icon/192', sizes: '192x192', type: 'image/png' },
+        { url: '/api/branding/icon/512', sizes: '512x512', type: 'image/png' },
+      ],
       apple: [{ url: '/api/branding/icon/180', sizes: '180x180', type: 'image/png' }],
     },
-    appleWebApp: {
-      capable: true,
-      statusBarStyle: 'default',
+    openGraph: {
+      type: 'website',
+      siteName,
       title: siteName,
+      description,
+      locale: 'ar_AR',
+      images: [{ url: '/api/branding/icon/512', width: 512, height: 512, alt: siteName }],
     },
+    twitter: {
+      card: 'summary_large_image',
+      title: siteName,
+      description,
+      images: ['/api/branding/icon/512'],
+    },
+    appleWebApp: { capable: true, statusBarStyle: 'default', title: siteName },
   };
 }
 
