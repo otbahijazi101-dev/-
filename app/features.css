@@ -226,3 +226,31 @@ body { padding-bottom: 82px; }
   .track-row-actions { justify-content: space-between; }
   .three-steps { grid-template-columns: 1fr; gap: 6px; }
 }
+
+
+/* Header search remains legible in both the light and dark themes. */
+.header-search input {
+  background: #fff !important;
+  color: #171717 !important;
+  -webkit-text-fill-color: #171717 !important;
+  border-color: #d5d5d5 !important;
+}
+.header-search input::placeholder {
+  color: #777 !important;
+  opacity: 1 !important;
+}
+.header-search input:focus {
+  border-color: #ff5500 !important;
+  box-shadow: 0 0 0 3px rgba(255,85,0,.12) !important;
+}
+.admin-user-actions-stack { display: grid; gap: 7px; justify-items: end; }
+.admin-temp-password-form { display: flex; gap: 6px; align-items: center; }
+.admin-temp-password-form input {
+  width: 190px; min-width: 0; min-height: 36px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 9px; background: #fff; color: #171717;
+}
+.admin-temp-password-form input::placeholder { color: #777; }
+@media (max-width: 700px) {
+  .admin-temp-password-form { flex-wrap: wrap; justify-content: flex-end; }
+  .admin-temp-password-form input { width: 100%; }
+}
