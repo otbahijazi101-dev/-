@@ -108,6 +108,7 @@ export default async function AdminPage({
         {userAction === 'error' ? <div className="form-alert">تعذر تنفيذ العملية. لم يتم اعتماد تغيير جزئي.</div> : null}
         {userAction === 'password_reset' ? <div className="form-alert form-success">تم تعيين كلمة المرور المؤقتة. سيُطلب من المستخدم تغييرها عند الدخول التالي.</div> : null}
         {userAction === 'password_invalid' ? <div className="form-alert">يجب أن تتكون كلمة المرور المؤقتة من 12 إلى 128 حرفًا.</div> : null}
+        {userAction === 'password_rate_limited' ? <div className="form-alert">يمكن تعيين كلمة مرور مؤقتة لهذا الحساب مرة واحدة كل دقيقة. حاول لاحقًا.</div> : null}
 
         <div className="panel settings-panel">
           <div className="admin-card">
