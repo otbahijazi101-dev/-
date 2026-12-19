@@ -32,7 +32,7 @@ export default async function LoginPage({
           <button className="button button-dark button-wide" type="submit">دخول</button>
         </form>
         <p className="auth-switch">ليس لديك حساب؟ <Link href="/register">أنشئ حسابًا</Link></p>
-        <p className="auth-switch">نسيت كلمة المرور؟ يمكنك <Link href="/register">إنشاء حساب جديد</Link>. ستبقى ملفاتك السابقة في حسابك القديم ولن تظهر في الحساب الجديد.</p>
+        <p className="auth-switch">نسيت كلمة المرور؟ تواصل مع مدير المنصة ليعيّن لك كلمة مرور مؤقتة؛ وسيُطلب منك تغييرها عند أول دخول.</p>
       </div>
     </section>
   );
