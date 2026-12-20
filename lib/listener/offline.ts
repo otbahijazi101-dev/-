@@ -26,7 +26,8 @@ export async function downloadTrack(track: Track) {
 
   setDownloadProgress(track.id, 0);
   try {
-    const response = await fetch(streamUrl(track.id));
+    // `direct` tells the service worker to stay out of the way: this copy is kept by the page itself.
+    const response = await fetch(`${streamUrl(track.id)}?direct=1`);
     if (!response.ok || !response.body) throw new Error('download_failed');
     const total = Number(response.headers.get('content-length') || 0);
     const type = response.headers.get('content-type') || 'audio/mpeg';

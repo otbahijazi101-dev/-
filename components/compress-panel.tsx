@@ -32,7 +32,7 @@ export function CompressPanel({ tracks, userId }: { tracks: CompressTrack[]; use
   async function compressOne(track: CompressTrack) {
     mark(track.id, { status: 'working', note: 'جاري تنزيل الملف...' });
     try {
-      const response = await fetch(`/api/tracks/${encodeURIComponent(track.id)}/stream`, { cache: 'no-store' });
+      const response = await fetch(`/api/tracks/${encodeURIComponent(track.id)}/stream?direct=1`, { cache: 'no-store' });
       if (!response.ok) throw new Error('download');
       const original = await response.blob();
       const smaller = await compressAudio(original, track.title, (percent) => {

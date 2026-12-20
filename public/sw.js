@@ -2,7 +2,11 @@ const SHELL = 'sama3ni-shell-v1';
 const STATIC = 'sama3ni-static-v1';
 // Kept from the previous version so files people already saved stay available.
 const MEDIA = 'radio-offline-media-v1';
-const KEEP = new Set([SHELL, STATIC, MEDIA]);
+// The last tracks someone listened to, kept so that hearing them again uses no data.
+const RECENT = 'sama3ni-recent-media-v1';
+const RECENT_LIMIT = 20;
+const KEEP = new Set([SHELL, STATIC, MEDIA, RECENT]);
+const STREAM = /^\/api\/tracks\/([0-9a-f-]{36})\/stream$/i;
 const PRECACHE = ['/', '/manifest.webmanifest', '/api/branding/icon/192', '/api/branding/icon/512'];
 
 self.addEventListener('install', (event) => {
@@ -47,31 +51,190 @@ function timeout(ms) {
   return new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
 }
 
-async function serveSavedTrack(request) {
-  const url = new URL(request.url);
-  const cache = await caches.open(MEDIA);
-  const cached = await cache.match(url.origin + url.pathname);
-  if (!cached) return new Response('Not found', { status: 404 });
+function rangeOf(request) {
+  const match = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '');
+  return match ? { start: Number(match[1]), end: match[2] ? Number(match[2]) : null } : null;
+}
 
-  const range = /bytes=(\d+)-(\d*)/.exec(request.headers.get('range') || '');
-  if (!range) return cached;
-
-  const blob = await cached.blob();
-  const start = Number(range[1]);
-  const end = Math.min(range[2] ? Number(range[2]) : blob.size - 1, blob.size - 1);
+// Answers a request, whole or in part, from a file held on the device.
+function respondFromBlob(blob, type, range) {
+  if (!range) {
+    return new Response(blob, {
+      headers: { 'Content-Type': type, 'Content-Length': String(blob.size), 'Accept-Ranges': 'bytes', 'X-Sama3ni-Source': 'device' },
+    });
+  }
+  const start = range.start;
+  const end = Math.min(range.end === null ? blob.size - 1 : range.end, blob.size - 1);
   if (start >= blob.size || start > end) {
-    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes *${'/'}${blob.size}` } });
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes *' + '/' + blob.size } });
   }
   return new Response(blob.slice(start, end + 1), {
     status: 206,
     statusText: 'Partial Content',
     headers: {
-      'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
-      'Content-Range': `bytes ${start}-${end}/${blob.size}`,
+      'Content-Type': type,
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + blob.size,
       'Accept-Ranges': 'bytes',
       'Content-Length': String(end - start + 1),
+      'X-Sama3ni-Source': 'device',
     },
   });
+}
+
+async function serveSavedTrack(request) {
+  const url = new URL(request.url);
+  const cache = await caches.open(MEDIA);
+  const cached = await cache.match(url.origin + url.pathname);
+  if (!cached) return new Response('Not found', { status: 404 });
+  const range = rangeOf(request);
+  if (!range) return cached;
+  return respondFromBlob(await cached.blob(), cached.headers.get('Content-Type') || 'audio/mpeg', range);
+}
+
+// Downloads in progress, by track id. One download feeds the player and fills the device cache.
+const inflight = new Map();
+
+function wake(job) {
+  const waiting = job.waiting;
+  job.waiting = [];
+  for (const resolve of waiting) resolve();
+}
+
+function moreData(job) {
+  return new Promise((resolve) => job.waiting.push(resolve));
+}
+
+// Stores a finished track and drops the oldest ones beyond the limit.
+async function keepRecent(id, blob, type) {
+  const cache = await caches.open(RECENT);
+  await cache.put('/recent-media/' + id, new Response(blob, {
+    headers: { 'Content-Type': type, 'Content-Length': String(blob.size) },
+  }));
+  const keys = await cache.keys();
+  for (const key of keys.slice(0, Math.max(0, keys.length - RECENT_LIMIT))) await cache.delete(key);
+}
+
+function startDownload(id) {
+  const job = {
+    chunks: [], received: 0, total: 0, type: 'audio/mpeg',
+    done: false, failed: false, readers: 0, waiting: [], abort: new AbortController(),
+  };
+  job.ready = new Promise((resolve) => { job.settle = resolve; });
+  job.finished = (async () => {
+    try {
+      const response = await fetch('/api/tracks/' + id + '/stream', { signal: job.abort.signal });
+      const total = Number(response.headers.get('content-length') || 0);
+      if (!response.ok || !response.body || !total) throw new Error('unusable');
+      job.total = total;
+      job.type = response.headers.get('content-type') || 'audio/mpeg';
+      job.settle(true);
+      const reader = response.body.getReader();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        job.chunks.push(value);
+        job.received += value.byteLength;
+        wake(job);
+      }
+      if (job.received !== job.total) throw new Error('incomplete');
+      job.done = true;
+      wake(job);
+      try {
+        await keepRecent(id, new Blob(job.chunks, { type: job.type }), job.type);
+      } catch {
+        // The device is out of space: the track still played, it is just not kept.
+      }
+    } catch {
+      job.failed = true;
+    } finally {
+      inflight.delete(id);
+      job.settle(false);
+      wake(job);
+    }
+  })();
+  return job;
+}
+
+// Streams a track to the player from a download that may still be running.
+function respondFromDownload(job, range) {
+  const start = range ? range.start : 0;
+  const end = job.total - 1;
+  if (start > end) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes *' + '/' + job.total } });
+  }
+
+  let position = start;
+  let index = 0;
+  let base = 0;
+  let open = true;
+  job.readers += 1;
+  const leave = () => {
+    if (!open) return;
+    open = false;
+    job.readers -= 1;
+    // Nobody is listening any more: stop downloading a track that was skipped.
+    if (job.readers === 0 && !job.done) {
+      setTimeout(() => { if (job.readers === 0 && !job.done) job.abort.abort(); }, 4000);
+    }
+  };
+
+  const body = new ReadableStream({
+    async pull(controller) {
+      for (;;) {
+        if (position > end) { controller.close(); leave(); return; }
+        while (index < job.chunks.length && base + job.chunks[index].byteLength <= position) {
+          base += job.chunks[index].byteLength;
+          index += 1;
+        }
+        if (index < job.chunks.length) {
+          const piece = job.chunks[index].slice(position - base);
+          position += piece.byteLength;
+          controller.enqueue(piece);
+          return;
+        }
+        if (job.failed) { controller.error(new Error('download failed')); leave(); return; }
+        await moreData(job);
+      }
+    },
+    cancel() { leave(); },
+  });
+
+  const headers = {
+    'Content-Type': job.type,
+    'Content-Length': String(end - start + 1),
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store',
+    'X-Sama3ni-Source': 'network',
+  };
+  if (!range) return new Response(body, { headers });
+  headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + job.total;
+  return new Response(body, { status: 206, statusText: 'Partial Content', headers });
+}
+
+// A track being played: from the device when it was heard recently, otherwise from one shared download.
+async function serveStream(event, id, range) {
+  const cache = await caches.open(RECENT);
+  const cached = await cache.match('/recent-media/' + id);
+  if (cached) {
+    const type = cached.headers.get('Content-Type') || 'audio/mpeg';
+    const blob = await cached.blob();
+    // A fresh listen moves the track to the newest end of the kept list.
+    if (!range || range.start === 0) event.waitUntil(keepRecent(id, blob, type).catch(() => undefined));
+    return respondFromBlob(blob, type, range);
+  }
+
+  let job = inflight.get(id);
+  if (!job) {
+    // A jump into the middle of a track that is not being downloaded goes straight to the server.
+    if (range && range.start > 0) {
+      return fetch('/api/tracks/' + id + '/stream', { headers: { Range: 'bytes=' + range.start + '-' } });
+    }
+    job = startDownload(id);
+    inflight.set(id, job);
+    event.waitUntil(job.finished);
+  }
+  if (!(await job.ready)) return fetch(event.request);
+  return respondFromDownload(job, range);
 }
 
 // The listener app: fresh from the network when possible, otherwise the last saved copy.
@@ -115,6 +278,16 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/offline-media/')) {
     event.respondWith(serveSavedTrack(request));
+    return;
+  }
+
+  const stream = STREAM.exec(url.pathname);
+  if (stream && !url.search) {
+    const header = request.headers.get('range');
+    const range = rangeOf(request);
+    // Requests for an exact slice, as Safari sends them, are left to the browser exactly as before.
+    if (header && (!range || range.end !== null)) return;
+    event.respondWith(serveStream(event, stream[1].toLowerCase(), range));
     return;
   }
 
