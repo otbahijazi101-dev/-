@@ -8,12 +8,12 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   return {
     name: siteName,
     short_name: siteName.slice(0, 12),
-    description: 'استمع وشاهد واحفظ الصوت للاستماع دون إنترنت.',
+    description: 'أناشيد تسمعها من هاتفك، وتحفظها للاستماع بدون إنترنت.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#f2f2f2',
-    theme_color: '#ff5500',
+    background_color: '#0E1A1B',
+    theme_color: '#0E1A1B',
     lang: 'ar',
     dir: 'rtl',
     icons: [

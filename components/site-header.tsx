@@ -36,19 +36,11 @@ export async function SiteHeader() {
             <span className="brand-name">{siteName}</span>
           </Link>
           <nav className="main-nav" aria-label="التنقل الرئيسي">
-            <Link href="/">المكتبة</Link>
-            <Link href="/recent">مؤخرًا</Link>
-            <Link href="/search">بحث</Link>
-            <Link href="/community-playlists">قوائم المجتمع</Link>
-            <Link href="/offline">تنزيلاتي</Link>
-            {username ? <Link href="/following">أتابعهم</Link> : null}
-            {username ? <Link href="/favorites">المحفوظات</Link> : null}
-            {username ? <Link href="/playlists">قوائمي</Link> : null}
+            <Link href="/">التطبيق</Link>
             {username ? <Link href="/upload">رفع</Link> : null}
             {username ? <Link href="/my-tracks">ملفاتي</Link> : null}
             {isAdmin ? <Link href="/admin">الإدارة</Link> : null}
           </nav>
-          <form className="header-search" action="/search"><input name="q" placeholder="ابحث في المكتبة" aria-label="بحث" /></form>
           <div className="header-actions">
             <PwaInstallButton />
             {username ? (

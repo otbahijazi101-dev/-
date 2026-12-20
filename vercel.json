@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "sama3ni-v1": false
+    }
+  }
+}
