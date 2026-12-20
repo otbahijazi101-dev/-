@@ -1,1 +1,1 @@
-export { default, generateMetadata, viewport } from '@/components/studio-shell';
+export { default, generateMetadata, viewport } from '@/components/auth-shell';
