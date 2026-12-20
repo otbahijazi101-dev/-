@@ -281,6 +281,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Lists what is kept on this device, to check that hearing a track again uses no data.
+  if (url.pathname === '/recent-media/status') {
+    event.respondWith((async () => {
+      const keys = await (await caches.open(RECENT)).keys();
+      const kept = keys.map((key) => new URL(key.url).pathname.split('/').pop());
+      return new Response(JSON.stringify({ kept, downloading: [...inflight.keys()] }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    })());
+    return;
+  }
+
   const stream = STREAM.exec(url.pathname);
   if (stream && !url.search) {
     const header = request.headers.get('range');
