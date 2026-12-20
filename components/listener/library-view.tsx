@@ -6,6 +6,7 @@ import { canSaveOffline, downloadTrack } from '@/lib/listener/offline';
 import { playList, player, toggleShuffle } from '@/lib/listener/player';
 import { useStore } from '@/lib/listener/store';
 import { countLabel, formatBytes } from '@/lib/listener/text';
+import { setTheme, theme, type ThemeChoice } from '@/lib/listener/theme';
 import type { Catalog, Track } from '@/lib/listener/types';
 import { tintFor } from './cover';
 import { BackIcon, ChevronEndIcon, ClockIcon, DownloadIcon, HeartIcon, PlayIcon, PlusIcon, ShuffleIcon, TrashIcon } from './icons';
@@ -18,6 +19,8 @@ export type View =
   | { kind: 'ready'; id: string };
 
 export type InstallEvent = Event & { prompt: () => Promise<void> };
+
+const LOOKS: Array<[ThemeChoice, string]> = [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'غامق']];
 
 function Mosaic({ ids }: { ids: string[] }) {
   const tiles = [0, 1, 2, 3].map((index) => ids[index] ?? `tile-${index}`);
@@ -41,6 +44,7 @@ export function LibraryView({ catalog, byId, onOpen, installEvent, onInstalled }
   const downloads = useStore(library, (state) => state.downloads);
   const recent = useStore(library, (state) => state.recent);
   const playlists = useStore(library, (state) => state.playlists);
+  const look = useStore(theme, (state) => state.choice);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
@@ -180,6 +184,20 @@ export function LibraryView({ catalog, byId, onOpen, installEvent, onInstalled }
         </button>
         {installEvent ? <button type="button" className="btn-ghost wide" onClick={install}>ثبّت التطبيق على الهاتف</button> : null}
         {iosHint ? <p className="hint">على الآيفون: اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، حتى تبقى الأناشيد المحفوظة على جهازك.</p> : null}
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <strong>المظهر</strong>
+          <small>{look === 'auto' ? 'يتبع إعداد الهاتف' : 'اختيارك محفوظ على هذا الجهاز'}</small>
+        </div>
+        <div className="segmented" role="group" aria-label="المظهر">
+          {LOOKS.map(([value, label]) => (
+            <button key={value} type="button" className={look === value ? 'is-active' : ''} aria-pressed={look === value} onClick={() => setTheme(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </section>
 
       <a className="studio-link" href="/my-tracks">عندك نشيد تحب تنشره؟ <strong>ادخل الاستوديو</strong></a>

@@ -11,8 +11,9 @@ import { hydrateLibrary } from '@/lib/listener/library';
 import { hydratePlayer, playList, player, readResume, toggleShuffle, type Resume } from '@/lib/listener/player';
 import { useStore } from '@/lib/listener/store';
 import { foldArabic, formatTime } from '@/lib/listener/text';
+import { currentLook, hydrateTheme, setTheme } from '@/lib/listener/theme';
 import type { Catalog, Track } from '@/lib/listener/types';
-import { HeartIcon, MusicIcon, PlayIcon, SearchIcon, ShuffleIcon, WaveMark } from './icons';
+import { ContrastIcon, HeartIcon, MusicIcon, PlayIcon, SearchIcon, ShuffleIcon, WaveMark } from './icons';
 import { useBackLayer } from './layers';
 import { LibraryView, ListView, type InstallEvent, type View } from './library-view';
 import { MiniPlayer } from './mini-player';
@@ -53,6 +54,7 @@ export function ListenerApp({ catalog, focusId }: Props) {
       return;
     }
 
+    hydrateTheme();
     hydrateLibrary();
     hydratePlayer(siteName);
     setResume(readResume());
@@ -109,6 +111,12 @@ export function ListenerApp({ catalog, focusId }: Props) {
     playList(results, Math.floor(Math.random() * results.length), ALL);
   };
 
+  const flipLook = () => {
+    const next = currentLook() === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    toast(next === 'dark' ? 'المظهر الغامق' : 'المظهر الفاتح');
+  };
+
   const goTab = (next: 'home' | 'library') => {
     setView(null);
     setTab(next);
@@ -145,6 +153,9 @@ export function ListenerApp({ catalog, focusId }: Props) {
             <header className="brand">
               <span className="brand-mark"><WaveMark /></span>
               <h1>{siteName}</h1>
+              <button type="button" className="icon-btn" onClick={flipLook} aria-label="تبديل المظهر بين الفاتح والغامق">
+                <ContrastIcon size={22} />
+              </button>
             </header>
             <label className="search">
               <SearchIcon size={18} />
