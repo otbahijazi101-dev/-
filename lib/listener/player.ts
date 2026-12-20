@@ -3,7 +3,7 @@
 import { createStore } from './store';
 import { library, pushRecent } from './library';
 import { offlineUrl, streamUrl } from './offline';
-import { countsAsPlay, nextIndex, pickRandom, type Repeat } from './queue';
+import { countsAsPlay, nextIndex, pickRandom, sleepMinutesLeft, type Repeat } from './queue';
 import type { Track } from './types';
 
 export type { Repeat };
@@ -23,6 +23,8 @@ export type PlayerState = {
   error: 'offline' | 'failed' | null;
   // Time in milliseconds at which playback stops by itself, or null when the sleep timer is off.
   sleepAt: number | null;
+  // Whole minutes left on the sleep timer, refreshed while playing; 0 when it is off.
+  sleepLeft: number;
   // True when playback should stop at the end of the current track.
   sleepAfterTrack: boolean;
 };
@@ -34,7 +36,7 @@ const SETTINGS_KEY = 'sama3ni-player-v1';
 
 export const player = createStore<PlayerState>({
   queue: [], index: -1, source: '', playing: false, buffering: false, pos: 0, dur: 0,
-  shuffle: false, repeat: 'off', error: null, sleepAt: null, sleepAfterTrack: false,
+  shuffle: false, repeat: 'off', error: null, sleepAt: null, sleepLeft: 0, sleepAfterTrack: false,
 });
 
 let audio: HTMLAudioElement | null = null;
@@ -162,8 +164,12 @@ function element() {
     updatePositionState(media);
     saveResume();
     countPlay(media);
-    const { sleepAt } = player.get();
-    if (sleepAt && Date.now() >= sleepAt) { player.set({ sleepAt: null }); media.pause(); }
+    const { sleepAt, sleepLeft } = player.get();
+    if (sleepAt) {
+      const left = sleepMinutesLeft(sleepAt, Date.now());
+      if (left === 0) { player.set({ sleepAt: null, sleepLeft: 0 }); media.pause(); }
+      else if (left !== sleepLeft) player.set({ sleepLeft: left });
+    }
   });
   media.addEventListener('ended', () => {
     if (player.get().sleepAfterTrack) {
@@ -267,14 +273,14 @@ function countPlay(media: HTMLAudioElement) {
 // A timer that ran out while playback was paused must not stop the next play.
 function clearDueSleep() {
   const { sleepAt } = player.get();
-  if (sleepAt && Date.now() >= sleepAt) player.set({ sleepAt: null });
+  if (sleepAt && Date.now() >= sleepAt) player.set({ sleepAt: null, sleepLeft: 0 });
 }
 
 // Stops playback after the given minutes, or at the end of the current track; null turns the timer off.
 export function setSleep(choice: number | 'track' | null) {
-  if (choice === 'track') player.set({ sleepAt: null, sleepAfterTrack: true });
-  else if (choice === null) player.set({ sleepAt: null, sleepAfterTrack: false });
-  else player.set({ sleepAt: Date.now() + choice * 60000, sleepAfterTrack: false });
+  if (choice === 'track') player.set({ sleepAt: null, sleepLeft: 0, sleepAfterTrack: true });
+  else if (choice === null) player.set({ sleepAt: null, sleepLeft: 0, sleepAfterTrack: false });
+  else player.set({ sleepAt: Date.now() + choice * 60000, sleepLeft: choice, sleepAfterTrack: false });
 }
 
 // `auto` is true when the previous track finished by itself.

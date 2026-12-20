@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { library, toggleFav } from '@/lib/listener/library';
 import { downloadTrack } from '@/lib/listener/offline';
 import { currentTrack, cycleRepeat, next, player, previous, seek, setSleep, toggle, toggleShuffle } from '@/lib/listener/player';
-import { sleepMinutesLeft } from '@/lib/listener/queue';
 import { useStore } from '@/lib/listener/store';
 import type { Track } from '@/lib/listener/types';
 import { Cover } from './cover';
@@ -42,7 +41,7 @@ export function NowPlaying({ open, onClose, onMore, onAddToPlaylist, onShare }: 
 
   const visible = open && Boolean(track);
   useBackLayer(visible, onClose);
-  const sleepAt = useStore(player, (state) => state.sleepAt);
+  const sleepLeft = useStore(player, (state) => state.sleepLeft);
   const sleepAfterTrack = useStore(player, (state) => state.sleepAfterTrack);
   const [sleepOpen, setSleepOpen] = useState(false);
   useBackLayer(sleepOpen, () => setSleepOpen(false));
@@ -56,7 +55,6 @@ export function NowPlaying({ open, onClose, onMore, onAddToPlaylist, onShare }: 
     toast(done ? 'تم الحفظ، يعمل الآن بدون إنترنت' : 'تعذّر الحفظ، حاول مع اتصال أفضل');
   };
 
-  const sleepLeft = sleepMinutesLeft(sleepAt, Date.now());
   const sleepOn = sleepAfterTrack || sleepLeft > 0;
   const chooseSleep = (choice: number | 'track' | null) => {
     setSleep(choice);

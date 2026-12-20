@@ -1,7 +1,1 @@
-{
-  "git": {
-    "deploymentEnabled": {
-      "features-v2": false
-    }
-  }
-}
+{}
