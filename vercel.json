@@ -1,7 +1,1 @@
-{
-  "git": {
-    "deploymentEnabled": {
-      "repo-cleanup": false
-    }
-  }
-}
+{}
