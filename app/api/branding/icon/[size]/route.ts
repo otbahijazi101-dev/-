@@ -30,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ size
     createElement('div', {
       style: {
         width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: '#ff5500', borderRadius: maskable ? 0 : size * 0.18,
+        background: '#0E1A1B', borderRadius: maskable ? 0 : size * 0.18,
       },
     }, logoData
       ? createElement('img', { src: logoData, width: Math.round(size * contentScale), height: Math.round(size * contentScale), style: { objectFit: 'contain' } })

@@ -14,7 +14,7 @@ export default async function EditTrackPage({ params }: { params: Promise<{ id: 
 
   const [{ data: track }, { data: profile }] = await Promise.all([
     supabase.from('tracks')
-      .select('id, title, description, category, tags, storage_path, cover_path, mime_type')
+      .select('id, title, artist, description, category, tags, storage_path, cover_path, mime_type')
       .eq('id', id).eq('owner_id', user.id).maybeSingle(),
     supabase.from('profiles').select('role, status').eq('id', user.id).maybeSingle(),
   ]);

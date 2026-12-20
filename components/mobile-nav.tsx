@@ -44,15 +44,8 @@ export function MobileNav({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: b
   const pathname = usePathname();
 
   const items: NavItem[] = [
-    { href: '/', label: 'المكتبة', icon: 'home' },
-    { href: '/recent', label: 'مؤخرًا', icon: 'recent' },
-    { href: '/search', label: 'بحث', icon: 'search' },
-    { href: '/community-playlists', label: 'قوائم المجتمع', icon: 'list' },
-    { href: '/offline', label: 'تنزيلاتي', icon: 'download' },
+    { href: '/', label: 'التطبيق', icon: 'home' },
     ...(loggedIn ? [
-      { href: '/favorites', label: 'المحفوظات', icon: 'heart' as const },
-      { href: '/playlists', label: 'قوائمي', icon: 'list' as const },
-      { href: '/following', label: 'أتابعهم', icon: 'users' as const },
       { href: '/upload', label: 'رفع', icon: 'upload' as const },
       { href: '/my-tracks', label: 'ملفاتي', icon: 'files' as const },
       { href: '/account', label: 'حسابي', icon: 'account' as const },

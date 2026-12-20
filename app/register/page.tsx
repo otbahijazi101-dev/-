@@ -31,6 +31,11 @@ export default async function RegisterPage({
         {error ? <div className="form-alert">{error}</div> : null}
         <form className="stack-form" action="/api/auth/register" method="post">
           <label>
+            <span>كود الدعوة</span>
+            <input name="inviteCode" required maxLength={40} autoCapitalize="characters" autoComplete="off" dir="ltr" placeholder="XXXX-XXXX" />
+            <small>تحصل عليه من إدارة المنصة. كل كود يُستخدم مرة واحدة.</small>
+          </label>
+          <label>
             <span>اسم العرض</span>
             <input name="displayName" maxLength={60} placeholder="الاسم الذي سيظهر للناس" />
           </label>
