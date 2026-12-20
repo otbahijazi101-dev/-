@@ -15,7 +15,7 @@ export function Cover({ track, className = '' }: { track: Track; className?: str
       {track.cover
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={`/api/tracks/${track.id}/cover`} alt="" loading="lazy" decoding="async" />
-        : track.title.trim().charAt(0) || '♪'}
+        : track.title.trim().charAt(0).replace(/[أإآٱ]/, 'ا') || '♪'}
     </span>
   );
 }
