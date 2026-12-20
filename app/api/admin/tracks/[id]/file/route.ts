@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-guard';
 
-// Points a track at a lighter copy of its audio that an admin has just uploaded, then removes the old file.
+// Points a track at a new copy of its audio that an admin has just uploaded, then removes the old file.
+// Normally the new copy must be lighter; `replace` lifts that, to put back audio that was stored wrong.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAdmin();
   if (!session) return new NextResponse('Forbidden', { status: 403 });
@@ -10,6 +11,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const body = await request.json().catch(() => null);
   const path = typeof body?.path === 'string' ? body.path : '';
+  const replace = body?.replace === true;
   const name = path.slice(userId.length + 1);
   if (!path.startsWith(`${userId}/`) || !/^[0-9a-f-]{36}\.mp3$/i.test(name) || !/^[0-9a-f-]{36}$/i.test(id)) {
     return new NextResponse('Bad Request', { status: 400 });
@@ -30,8 +32,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { data: files } = await admin.storage.from('audio').list(userId, { search: name, limit: 5 });
   const size = Number(files?.find((file) => file.name === name)?.metadata?.size ?? 0);
-  // Only ever replace a file with a smaller one.
-  if (!size || size >= Number(track.file_size ?? 0)) return reject(409);
+  // Compression only ever swaps a file for a smaller one.
+  if (!size || (!replace && size >= Number(track.file_size ?? 0))) return reject(409);
 
   const { error } = await admin.from('tracks').update({
     storage_path: path,

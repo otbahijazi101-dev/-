@@ -3,7 +3,8 @@ const STATIC = 'sama3ni-static-v1';
 // Kept from the previous version so files people already saved stay available.
 const MEDIA = 'radio-offline-media-v1';
 // The last tracks someone listened to, kept so that hearing them again uses no data.
-const RECENT = 'sama3ni-recent-media-v1';
+// Raise the number to make every device drop its kept copies, for instance after a track's audio is put right.
+const RECENT = 'sama3ni-recent-media-v2';
 const RECENT_LIMIT = 20;
 const KEEP = new Set([SHELL, STATIC, MEDIA, RECENT]);
 const STREAM = /^\/api\/tracks\/([0-9a-f-]{36})\/stream$/i;
