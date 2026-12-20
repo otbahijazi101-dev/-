@@ -47,6 +47,11 @@ test('ignores a website address left in the tag', () => {
   assert.equal(parseId3(bytes).artist, null);
 });
 
+test('ignores the name of a download site written in Arabic', () => {
+  const bytes = tag(3, [frame('TPE1', [3, ...Buffer.from('شبكة الأناشيد', 'utf8')], 3)]);
+  assert.equal(parseId3(bytes).artist, null);
+});
+
 test('extracts the cover picture', () => {
   const image = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
   const body = [0, ...Buffer.from('image/jpeg', 'latin1'), 0, 3, 0, ...image];
