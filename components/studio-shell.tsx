@@ -1,31 +1,23 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@/app/globals.css';
-import '@/app/features.css';
-import '@/app/polish.css';
-import '@/app/account-overrides.css';
-import '@/app/media-row.css';
-import '@/app/dark.css';
-import '@/app/final.css';
-import '@/app/mobile-nav.css';
-import '@/app/review.css';
-import '@/app/enhancements.css';
-import '@/app/track-tap.css';
-import '@/app/soundcloud.css';
-import '@/app/mobile-polish.css';
-import '@/app/brand-playlists.css';
-import '@/app/listening-refresh.css';
-import { SiteHeader } from '@/components/site-header';
-import { RadioPlayer } from '@/components/radio-player';
-import { TrackTapController } from '@/components/track-tap-controller';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@/app/studio.css';
 import { PwaRegister } from '@/components/pwa-register';
+import { StudioNav } from '@/components/studio-nav';
 import { getSiteName } from '@/lib/site-settings';
 
-// Shell for the upload, account and admin pages. It keeps their existing styles
-// and header until those pages are redesigned.
+// Shell for the upload, account and admin pages, in the same look as the listener app.
 export const viewport: Viewport = {
-  themeColor: '#ff5500',
-  colorScheme: 'light',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  colorScheme: 'dark light',
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0E1A1B' },
+    { media: '(prefers-color-scheme: light)', color: '#F4F7F6' },
+  ],
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,16 +35,8 @@ export default async function StudioShell({ children }: Readonly<{ children: Rea
   return (
     <>
       <PwaRegister />
-      <TrackTapController />
-      <SiteHeader />
-      <main>{children}</main>
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <span>{siteName}</span>
-          <span>مساحة هادئة للصوت والصورة.</span>
-        </div>
-      </footer>
-      <RadioPlayer siteName={siteName} />
+      <StudioNav siteName={siteName} />
+      <main className="studio-main">{children}</main>
     </>
   );
 }
