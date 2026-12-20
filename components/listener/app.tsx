@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PwaRegister } from '@/components/pwa-register';
 import { hydrateLibrary } from '@/lib/listener/library';
 import { hydratePlayer, playList, player, readResume, toggleShuffle, type Resume } from '@/lib/listener/player';
+import { queueFromSearch } from '@/lib/listener/queue';
 import { useStore } from '@/lib/listener/store';
 import { foldArabic, formatTime } from '@/lib/listener/text';
 import { currentLook, hydrateTheme, setTheme } from '@/lib/listener/theme';
@@ -82,7 +83,10 @@ export function ListenerApp({ catalog, focusId }: Props) {
     return wanted ? tracks.filter((track) => folded.get(track.id)?.includes(wanted)) : tracks;
   }, [query, tracks, folded]);
 
-  const playHome = useCallback((track: Track) => playList(results, results.indexOf(track), ALL), [results]);
+  const playHome = useCallback((track: Track) => {
+    const list = queueFromSearch(results, tracks);
+    playList(list, list.indexOf(track), ALL);
+  }, [results, tracks]);
   const openMore = useCallback((track: Track, playlistId?: string) => setSheet({ track, mode: 'actions', playlistId }), []);
   const moreHome = useCallback((track: Track) => openMore(track), [openMore]);
   const openPicker = useCallback((track: Track) => setSheet({ track, mode: 'picker' }), []);

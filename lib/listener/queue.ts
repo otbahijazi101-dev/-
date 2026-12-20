@@ -33,3 +33,20 @@ export function countsAsPlay(listened: number, duration: number) {
   const threshold = duration > 0 ? Math.min(30, duration / 2) : 30;
   return listened >= threshold;
 }
+
+// What to do when a track cannot be loaded. First one more try with a fresh address, because a saved
+// link to the file goes out of date when the file is replaced. After that, a track that was reached by
+// itself is passed over so the listener is not left in silence; a few failures in a row stop playback.
+export function afterLoadFailure(attempts: number, online: boolean, auto: boolean, failedInRow: number): 'retry' | 'skip' | 'stop' {
+  if (!online) return 'stop';
+  if (attempts < 1) return 'retry';
+  return auto && failedInRow < 3 ? 'skip' : 'stop';
+}
+
+// The list to play when a track is picked from search results: the results first, then everything else,
+// so playback carries on after the last result.
+export function queueFromSearch<T>(results: T[], all: T[]) {
+  if (results.length === all.length) return all;
+  const found = new Set(results);
+  return [...results, ...all.filter((item) => !found.has(item))];
+}
