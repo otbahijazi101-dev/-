@@ -18,6 +18,7 @@ export function createPublicSupabaseClient() {
 type TrackRow = {
   id: string;
   title: string;
+  artist: string | null;
   duration_seconds: number | null;
   waveform: unknown;
   cover_path: string | null;
@@ -59,7 +60,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
     const [settings, trackResult, playlistResult] = await Promise.all([
       supabase.from('site_settings').select('site_name').eq('id', 1).maybeSingle(),
       supabase.from('tracks')
-        .select('id, title, duration_seconds, waveform, cover_path, mime_type')
+        .select('id, title, artist, duration_seconds, waveform, cover_path, mime_type')
         .eq('status', 'published')
         .order('published_at', { ascending: false })
         .limit(2000),
@@ -74,7 +75,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       .map((row) => ({
         id: row.id,
         title: row.title,
-        artist: null,
+        artist: row.artist?.trim() || null,
         dur: row.duration_seconds && row.duration_seconds > 0 ? row.duration_seconds : 0,
         wave: compactWaveform(row.waveform),
         cover: Boolean(row.cover_path),

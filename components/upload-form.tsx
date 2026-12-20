@@ -136,6 +136,7 @@ async function analyzeVideo(file: File) {
 type EditingTrack = {
   id: string;
   title: string;
+  artist?: string | null;
   description: string | null;
   category: string | null;
   tags: string[] | null;
@@ -260,6 +261,7 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
 
     const form = new FormData(event.currentTarget);
     const title = String(form.get('title') ?? '').trim();
+    const artist = String(form.get('artist') ?? '').trim().slice(0, 120);
     const description = String(form.get('description') ?? '').trim();
     const category = String(form.get('category') ?? '').trim();
     const tags = String(form.get('tags') ?? '').split(/[,،]/).map((tag) => tag.trim()).filter(Boolean).slice(0, 12);
@@ -305,6 +307,7 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
       setUploadStatus('جارٍ تسجيل المحتوى...');
       const values = {
         title,
+        artist: artist || null,
         description: description || null,
         category: category || null,
         tags,
@@ -354,6 +357,7 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     <form className="stack-form" onSubmit={handleSubmit}>
       {error ? <div className="form-alert">{error}</div> : null}
       <label><span>العنوان</span><input name="title" defaultValue={editing?.title} required minLength={2} maxLength={120} placeholder="ما اسم هذا الملف؟" /></label>
+      <label><span>المنشد</span><input name="artist" defaultValue={editing?.artist ?? ''} maxLength={120} placeholder="اسم المنشد أو الفرقة (اختياري)" /></label>
       <label>
         <span>{editing ? 'تغيير الملف الصوتي أو الفيديو (اختياري)' : 'الملف الصوتي أو الفيديو'}</span>
         <input name="media" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime" required={!editing} />

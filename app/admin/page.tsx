@@ -6,6 +6,7 @@ import { VideoPreview } from '@/components/video-preview';
 import { getSiteLogoUrl, getSiteName } from '@/lib/site-settings';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createAdminSupabaseClient, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
 export const metadata: Metadata = { title: 'لوحة الإدارة' };
 
@@ -29,6 +30,14 @@ type AdminUser = {
   status: 'active' | 'suspended';
   created_at: string;
   must_change_password?: boolean;
+};
+
+type Invite = {
+  code: string;
+  note: string | null;
+  created_at: string;
+  used_at: string | null;
+  member: { username: string } | null;
 };
 
 function creatorLabel(owner: AdminTrack['owner']) {
@@ -82,6 +91,15 @@ export default async function AdminPage({
   }));
 
   const users = (usersData ?? []) as AdminUser[];
+  // Invite codes are readable by the server only, so they are loaded with the service key.
+  const { data: inviteData } = isSupabaseAdminConfigured
+    ? await createAdminSupabaseClient()
+      .from('invite_codes')
+      .select('code, note, created_at, used_at, member:profiles!invite_codes_used_by_fkey(username)')
+      .order('created_at', { ascending: false })
+      .limit(100)
+    : { data: null };
+  const invites = (inviteData ?? []) as unknown as Invite[];
   const trackCounts = new Map<string, number>();
   for (const row of ownerRows ?? []) {
     const ownerId = row.owner_id as string;
@@ -154,6 +172,37 @@ export default async function AdminPage({
                 <button className="button button-ghost button-small" type="submit">إزالة الشعار</button>
               </form>
             ) : null}
+          </div>
+        </div>
+
+        <div className="dashboard-heading dashboard-heading-compact" id="invites">
+          <div><h2>أكواد الدعوة</h2><p>إنشاء حساب جديد يحتاج كودًا، وكل كود يُستخدم مرة واحدة.</p></div>
+        </div>
+
+        <div className="panel admin-users-panel">
+          <form action="/api/admin/invites" method="post" className="admin-temp-password-form">
+            <input name="note" maxLength={120} placeholder="لمن هذا الكود؟ (اختياري)" aria-label="ملاحظة عن صاحب الكود" />
+            <button className="button button-dark button-small" type="submit">كود جديد</button>
+          </form>
+          <div className="admin-users-list">
+            {invites.length === 0 ? <p>لا توجد أكواد بعد.</p> : invites.map((invite) => (
+              <article className="admin-user-row" key={invite.code}>
+                <div className="admin-user-identity">
+                  <strong dir="ltr">{invite.code}</strong>
+                  <span>{invite.note || 'بدون ملاحظة'}</span>
+                </div>
+                <div className="admin-user-actions">
+                  {invite.used_at ? (
+                    <span className="admin-self-label">استُخدم{invite.member?.username ? ` — @${invite.member.username}` : ''}</span>
+                  ) : (
+                    <form action="/api/admin/invites" method="post">
+                      <input type="hidden" name="revoke" value={invite.code} />
+                      <button className="button button-ghost button-small" type="submit">إلغاء الكود</button>
+                    </form>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         </div>
 
