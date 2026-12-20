@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useMemo, useState } from 'react';
+import { compressAudio } from '@/lib/audio-compress';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { readId3 } from '@/lib/id3';
 import { supabaseUrl } from '@/lib/supabase/config';
@@ -257,9 +258,10 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     setUploadStatus('اكتمل رفع الملف. جارٍ حفظ بياناته...');
   }
 
-  // True when a file of exactly this size is already on the site: the same file picked again.
+  // True when this exact file is already on the site, judged by its size before or after compression.
   async function alreadyUploaded(file: File) {
-    const { count } = await supabase.from('tracks').select('id', { count: 'exact', head: true }).eq('file_size', file.size);
+    const { count } = await supabase.from('tracks').select('id', { count: 'exact', head: true })
+      .or(`file_size.eq.${file.size},source_size.eq.${file.size}`);
     return (count ?? 0) > 0;
   }
 
@@ -281,9 +283,18 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     const waveform = mediaAnalysis && !isVideo && 'waveform' in mediaAnalysis ? mediaAnalysis.waveform : null;
     const duration = mediaAnalysis?.duration ?? null;
 
-    const extension = mediaFile ? extensionByMime[mediaFile.type] ?? 'media' : '';
-    const storagePath = mediaFile ? getOrCreateStoragePath(userId, mediaFile, extension) : editing!.storage_path;
-    if (mediaFile) await uploadResumable(mediaFile, storagePath);
+    // Audio is stored as a lighter copy when the picked file is heavier than it needs to be.
+    let stored: File | null = mediaFile;
+    if (mediaFile && !isVideo) {
+      setUploadStatus('جاري ضغط الملف ليصير أخف...');
+      const lighter = await compressAudio(mediaFile, mediaFile.name, setUploadProgress).catch(() => null);
+      if (lighter) stored = lighter;
+      setUploadProgress(0);
+    }
+
+    const extension = stored ? extensionByMime[stored.type] ?? 'media' : '';
+    const storagePath = stored ? getOrCreateStoragePath(userId, stored, extension) : editing!.storage_path;
+    if (stored) await uploadResumable(stored, storagePath);
 
     let coverPath: string | null = editing?.cover_path ?? null;
     let uploadedCoverPath: string | null = null;
@@ -311,8 +322,9 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
         duration_seconds: duration,
         waveform,
         storage_path: storagePath,
-        mime_type: mediaFile.type,
-        file_size: mediaFile.size,
+        mime_type: stored?.type ?? mediaFile.type,
+        file_size: stored?.size ?? mediaFile.size,
+        source_size: mediaFile.size,
       } : {}),
       status: isAdmin ? 'published' : 'pending',
       published_at: isAdmin ? now : null,
@@ -339,7 +351,7 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
         }),
       }).catch(() => undefined);
     }
-    if (mediaFile) clearResumeState(userId, mediaFile);
+    if (stored) clearResumeState(userId, stored);
   }
 
   type Shared = { artist: string; description: string; category: string; tags: string[]; cover: File | null };
