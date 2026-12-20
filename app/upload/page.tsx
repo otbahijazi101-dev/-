@@ -31,7 +31,6 @@ export default async function UploadPage() {
   return (
     <section className="auth-section">
       <div className="auth-card auth-card-wide">
-        <span className="eyebrow eyebrow-dark">UPLOAD</span>
         <h1>ارفع صوتًا أو فيديو</h1>
         <p className="form-intro">
           {isAdmin
