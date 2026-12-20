@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPlaylist, deletePlaylist, library } from '@/lib/listener/library';
+import { listening } from '@/lib/listener/listening';
 import { canSaveOffline, downloadTrack } from '@/lib/listener/offline';
 import { playList, player, toggleShuffle } from '@/lib/listener/player';
 import { useStore } from '@/lib/listener/store';
-import { countLabel, formatBytes } from '@/lib/listener/text';
+import { countLabel, formatBytes, formatListened } from '@/lib/listener/text';
 import { setTheme, theme, type ThemeChoice } from '@/lib/listener/theme';
 import type { Catalog, Track } from '@/lib/listener/types';
 import { tintFor } from './cover';
@@ -45,6 +46,8 @@ export function LibraryView({ catalog, byId, onOpen, installEvent, onInstalled }
   const recent = useStore(library, (state) => state.recent);
   const playlists = useStore(library, (state) => state.playlists);
   const look = useStore(theme, (state) => state.choice);
+  // Whole minutes, so the screen is redrawn once a minute and not on every tick of the player.
+  const heardMinutes = useStore(listening, (state) => Math.floor(state.seconds / 60));
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
@@ -100,6 +103,7 @@ export function LibraryView({ catalog, byId, onOpen, installEvent, onInstalled }
       <header className="page-head">
         <h1>مكتبتي</h1>
         <p>محفوظة على هذا الجهاز، من غير حساب</p>
+        {heardMinutes ? <p className="heard">مدة استماعك على هذا الجهاز: <strong>{formatListened(heardMinutes * 60)}</strong></p> : null}
       </header>
 
       <div className="tiles">

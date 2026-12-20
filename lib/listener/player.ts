@@ -2,6 +2,7 @@
 
 import { createStore } from './store';
 import { library, pushRecent } from './library';
+import { addListening, saveListening } from './listening';
 import { offlineUrl, streamUrl } from './offline';
 import { afterLoadFailure, countsAsPlay, nextIndex, pickRandom, sleepMinutesLeft, type Repeat } from './queue';
 import type { Track } from './types';
@@ -48,6 +49,9 @@ let albumName = 'سمّعني';
 let listened = 0;
 let lastTime = 0;
 let counted = false;
+// Seconds heard of the track `heardId` that the server has not been told about yet.
+let unreported = 0;
+let heardId = '';
 // True when the current track started by itself after the one before it, not from a tap.
 let cameByItself = false;
 // Fresh attempts made at loading the current track, and tracks in a row that would not load.
@@ -158,7 +162,7 @@ function element() {
   audio = media;
 
   media.addEventListener('playing', () => { failedInRow = 0; player.set({ playing: true, buffering: false, error: null }); });
-  media.addEventListener('pause', () => { player.set({ playing: false }); saveResume(true); });
+  media.addEventListener('pause', () => { player.set({ playing: false }); saveResume(true); reportListening(false); });
   media.addEventListener('waiting', () => player.set({ buffering: true }));
   media.addEventListener('canplay', () => player.set({ buffering: false }));
   media.addEventListener('durationchange', () => {
@@ -216,7 +220,7 @@ function element() {
     handle('seekto', (details) => { if (details.seekTime != null) seek(details.seekTime); });
   }
 
-  window.addEventListener('pagehide', () => saveResume(true));
+  window.addEventListener('pagehide', () => { saveResume(true); reportListening(false); });
   return media;
 }
 
@@ -227,6 +231,8 @@ function load(index: number, startAt = 0, fresh = false) {
   if (!track) return;
   const media = element();
   if (!fresh) attempts = 0;
+  reportListening(true);
+  heardId = track.id;
   player.set({ index, pos: startAt, dur: track.dur || 0, error: null, buffering: true });
   listened = 0;
   lastTime = startAt;
@@ -283,12 +289,35 @@ export function toggle(force?: boolean) {
 function countPlay(media: HTMLAudioElement) {
   const delta = media.currentTime - lastTime;
   lastTime = media.currentTime;
-  if (delta > 0 && delta < 2) listened += delta;
+  if (delta > 0 && delta < 2) {
+    listened += delta;
+    unreported += delta;
+    addListening(delta);
+  }
   if (counted || !navigator.onLine) return;
   const track = currentTrack();
   if (!track || !countsAsPlay(listened, media.duration)) return;
   counted = true;
   void fetch(`/api/tracks/${encodeURIComponent(track.id)}/played`, { method: 'POST', keepalive: true }).catch(() => undefined);
+}
+
+// Saves the listening time on this device and adds it to the track's total on the server.
+// `leaving` is true when playback is moving to another track, so a few leftover seconds are dropped.
+function reportListening(leaving: boolean) {
+  saveListening();
+  const seconds = Math.round(unreported);
+  if (seconds < 5 || !navigator.onLine) {
+    if (leaving) unreported = 0;
+    return;
+  }
+  unreported = 0;
+  if (!heardId) return;
+  void fetch(`/api/tracks/${encodeURIComponent(heardId)}/listened`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seconds }),
+  }).catch(() => undefined);
 }
 
 // A timer that ran out while playback was paused must not stop the next play.

@@ -8,6 +8,7 @@ import '@/app/listener.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PwaRegister } from '@/components/pwa-register';
 import { hydrateLibrary } from '@/lib/listener/library';
+import { hydrateListening } from '@/lib/listener/listening';
 import { hydratePlayer, playList, player, readResume, toggleShuffle, type Resume } from '@/lib/listener/player';
 import { queueFromSearch } from '@/lib/listener/queue';
 import { useStore } from '@/lib/listener/store';
@@ -57,6 +58,7 @@ export function ListenerApp({ catalog, focusId }: Props) {
 
     hydrateTheme();
     hydrateLibrary();
+    hydrateListening();
     hydratePlayer(siteName);
     setResume(readResume());
 
