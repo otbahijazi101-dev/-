@@ -150,7 +150,8 @@ details[open] summary { margin-bottom: 8px; }
 .track-row-main, .admin-user-identity { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .track-row-titleline, .track-row-actions, .admin-user-actions, .admin-user-actions-stack, .admin-actions, .admin-logo-preview { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-user-identity span, .admin-self-label, .creator-name, .creator-handle { font-size: 13px; color: var(--muted); }
-.admin-temp-password-form { flex: 1 1 240px; display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-temp-password-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-user-actions-stack .admin-temp-password-form { flex: 1 1 240px; }
 .admin-temp-password-form input, .admin-actions input { flex: 1 1 160px; width: auto; min-width: 0; }
 .admin-branding-divider { height: 1px; background: var(--line); }
 .admin-logo-preview img { width: 56px; height: 56px; border-radius: 12px; object-fit: contain; background: var(--bg); }
@@ -166,3 +167,10 @@ details[open] summary { margin-bottom: 8px; }
 
 .auth-switch { font-size: 13px; color: var(--muted); text-align: center; }
 .video-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.85); }
+.account-card-heading > span { font-size: 12px; font-weight: 700; color: var(--accent); }
+.account-danger-card .account-card-heading > span { color: var(--warn); }
+input[type='file']::file-selector-button { margin-inline-end: 10px; min-height: 28px; border: 0; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 700; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.media-thumb-video, .video-preview-banner { width: 100%; min-height: 120px; display: flex; align-items: flex-end; border: 0; border-radius: 12px; padding: 12px; background: var(--surface-2) center / cover no-repeat; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.video-lightbox-inner { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 8px; }
+.video-lightbox-close { align-self: flex-start; min-height: 44px; border: 0; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 700; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.video-lightbox video, .video-player-expanded video { width: 100%; border-radius: 12px; background: #000; }
