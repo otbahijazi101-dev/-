@@ -3,9 +3,10 @@
 import { createStore } from './store';
 import { library, pushRecent } from './library';
 import { offlineUrl, streamUrl } from './offline';
+import { countsAsPlay, nextIndex, pickRandom, sleepMinutesLeft, type Repeat } from './queue';
 import type { Track } from './types';
 
-export type Repeat = 'off' | 'all' | 'one';
+export type { Repeat };
 
 export type PlayerState = {
   queue: Track[];
@@ -20,6 +21,12 @@ export type PlayerState = {
   repeat: Repeat;
   // 'offline' when the track needs a connection, 'failed' when the file could not be played.
   error: 'offline' | 'failed' | null;
+  // Time in milliseconds at which playback stops by itself, or null when the sleep timer is off.
+  sleepAt: number | null;
+  // Whole minutes left on the sleep timer, refreshed while playing; 0 when it is off.
+  sleepLeft: number;
+  // True when playback should stop at the end of the current track.
+  sleepAfterTrack: boolean;
 };
 
 export type Resume = { id: string; pos: number; ids: string[]; source: string };
@@ -29,7 +36,7 @@ const SETTINGS_KEY = 'sama3ni-player-v1';
 
 export const player = createStore<PlayerState>({
   queue: [], index: -1, source: '', playing: false, buffering: false, pos: 0, dur: 0,
-  shuffle: false, repeat: 'off', error: null,
+  shuffle: false, repeat: 'off', error: null, sleepAt: null, sleepLeft: 0, sleepAfterTrack: false,
 });
 
 let audio: HTMLAudioElement | null = null;
@@ -37,6 +44,10 @@ let played: number[] = [];
 let lastResumeSave = 0;
 let lastPositionState = 0;
 let albumName = 'سمّعني';
+// Seconds actually heard of the current track, used to count a play once.
+let listened = 0;
+let lastTime = 0;
+let counted = false;
 
 export function currentTrack(state: PlayerState = player.get()) {
   return state.index >= 0 ? state.queue[state.index] ?? null : null;
@@ -152,8 +163,22 @@ function element() {
     if (Math.abs(media.currentTime - player.get().pos) >= 0.25) player.set({ pos: media.currentTime });
     updatePositionState(media);
     saveResume();
+    countPlay(media);
+    const { sleepAt, sleepLeft } = player.get();
+    if (sleepAt) {
+      const left = sleepMinutesLeft(sleepAt, Date.now());
+      if (left === 0) { player.set({ sleepAt: null, sleepLeft: 0 }); media.pause(); }
+      else if (left !== sleepLeft) player.set({ sleepLeft: left });
+    }
   });
-  media.addEventListener('ended', () => next(true));
+  media.addEventListener('ended', () => {
+    if (player.get().sleepAfterTrack) {
+      player.set({ sleepAfterTrack: false, playing: false });
+      saveResume(true);
+      return;
+    }
+    next(true);
+  });
   media.addEventListener('error', () => {
     if (!media.getAttribute('src')) return;
     player.set({ playing: false, buffering: false, error: navigator.onLine ? 'failed' : 'offline' });
@@ -184,6 +209,10 @@ function load(index: number, startAt = 0) {
   if (!track) return;
   const media = element();
   player.set({ index, pos: startAt, dur: track.dur || 0, error: null, buffering: true });
+  listened = 0;
+  lastTime = startAt;
+  counted = false;
+  clearDueSleep();
 
   if (!navigator.onLine && !isDownloaded(track.id)) {
     media.pause();
@@ -223,19 +252,35 @@ export function toggle(force?: boolean) {
   const media = element();
   const shouldPlay = force ?? media.paused;
   if (!shouldPlay) { media.pause(); return; }
+  clearDueSleep();
   if (!media.getAttribute('src') || state.error) { load(state.index, state.pos); return; }
   const started = media.play();
   if (started) started.catch(() => player.set({ playing: false }));
 }
 
-function randomNext(state: PlayerState) {
-  const total = state.queue.length;
-  if (total <= 1) return state.index;
-  let seen = new Set([...played, state.index]);
-  if (seen.size >= total) { played = []; seen = new Set([state.index]); }
-  const remaining: number[] = [];
-  for (let i = 0; i < total; i++) if (!seen.has(i)) remaining.push(i);
-  return remaining[Math.floor(Math.random() * remaining.length)];
+// Counts one anonymous play after enough of the track was really heard.
+function countPlay(media: HTMLAudioElement) {
+  const delta = media.currentTime - lastTime;
+  lastTime = media.currentTime;
+  if (delta > 0 && delta < 2) listened += delta;
+  if (counted || !navigator.onLine) return;
+  const track = currentTrack();
+  if (!track || !countsAsPlay(listened, media.duration)) return;
+  counted = true;
+  void fetch(`/api/tracks/${encodeURIComponent(track.id)}/played`, { method: 'POST', keepalive: true }).catch(() => undefined);
+}
+
+// A timer that ran out while playback was paused must not stop the next play.
+function clearDueSleep() {
+  const { sleepAt } = player.get();
+  if (sleepAt && Date.now() >= sleepAt) player.set({ sleepAt: null, sleepLeft: 0 });
+}
+
+// Stops playback after the given minutes, or at the end of the current track; null turns the timer off.
+export function setSleep(choice: number | 'track' | null) {
+  if (choice === 'track') player.set({ sleepAt: null, sleepLeft: 0, sleepAfterTrack: true });
+  else if (choice === null) player.set({ sleepAt: null, sleepLeft: 0, sleepAfterTrack: false });
+  else player.set({ sleepAt: Date.now() + choice * 60000, sleepLeft: choice, sleepAfterTrack: false });
 }
 
 // `auto` is true when the previous track finished by itself.
@@ -244,18 +289,18 @@ export function next(auto = false) {
   if (state.index < 0 || !state.queue.length) return;
   if (auto && state.repeat === 'one') { load(state.index); return; }
 
-  let target: number;
-  if (state.shuffle) target = randomNext(state);
-  else {
-    target = state.index + 1;
-    if (target >= state.queue.length) {
-      if (auto && state.repeat === 'off') {
-        audio?.pause();
-        player.set({ playing: false, pos: 0 });
-        return;
-      }
-      target = 0;
-    }
+  let target: number | null;
+  if (state.shuffle) {
+    const pick = pickRandom(state.index, state.queue.length, played);
+    if (pick.reset) played = [];
+    target = pick.target;
+  } else {
+    target = nextIndex(state.index, state.queue.length, state.repeat, auto);
+  }
+  if (target === null) {
+    audio?.pause();
+    player.set({ playing: false, pos: 0 });
+    return;
   }
   played.push(state.index);
   load(target);

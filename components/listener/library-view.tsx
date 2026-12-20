@@ -218,6 +218,7 @@ export function ListView({ view, catalog, byId, onMore }: ListProps) {
   const recent = useStore(library, (state) => state.recent);
   const playlists = useStore(library, (state) => state.playlists);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
 
   const playlistId = view.kind === 'playlist' ? view.id : undefined;
   const readyId = view.kind === 'ready' ? view.id : undefined;
@@ -250,6 +251,20 @@ export function ListView({ view, catalog, byId, onMore }: ListProps) {
     playList(tracks, Math.floor(Math.random() * tracks.length), title);
   };
 
+  const unsaved = tracks.filter((track) => !downloads[track.id]);
+  const saveAll = async () => {
+    if (!unsaved.length || saving) return;
+    if (!canSaveOffline()) { toast('الحفظ بدون إنترنت غير مدعوم في هذا المتصفح'); return; }
+    let saved = 0;
+    setSaving({ done: 0, total: unsaved.length });
+    for (let i = 0; i < unsaved.length; i++) {
+      if (await downloadTrack(unsaved[i])) saved++;
+      setSaving({ done: i + 1, total: unsaved.length });
+    }
+    setSaving(null);
+    toast(saved === unsaved.length ? `تم حفظ ${countLabel(saved)}` : `حُفظ ${saved} من ${unsaved.length}، حاول مرة أخرى للباقي`);
+  };
+
   const removeList = () => {
     if (!playlistId) return;
     deletePlaylist(playlistId);
@@ -273,9 +288,14 @@ export function ListView({ view, catalog, byId, onMore }: ListProps) {
 
       {tracks.length ? (
         <>
-          <div className="list-actions">
+          <div className={`list-actions${view.kind === 'downloads' ? '' : ' is-three'}`}>
             <button type="button" className="btn-accent" onClick={() => playList(tracks, 0, title)}><PlayIcon size={18} />تشغيل</button>
             <button type="button" className="btn-ghost" onClick={shuffleAll}><ShuffleIcon size={18} />عشوائي</button>
+            {view.kind === 'downloads' ? null : (
+              <button type="button" className="btn-ghost" onClick={saveAll} disabled={!unsaved.length || Boolean(saving)}>
+                <DownloadIcon size={18} />{saving ? `${saving.done} من ${saving.total}` : unsaved.length ? 'تحميل' : 'محفوظة'}
+              </button>
+            )}
           </div>
           <ul className="rows">
             {tracks.map((track) => <TrackRow key={track.id} track={track} onPlay={play} onMore={more} />)}

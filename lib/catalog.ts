@@ -62,6 +62,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       supabase.from('tracks')
         .select('id, title, artist, duration_seconds, waveform, cover_path, mime_type')
         .eq('status', 'published')
+        .order('pinned_at', { ascending: false, nullsFirst: false })
         .order('published_at', { ascending: false })
         .limit(2000),
       supabase.from('playlists')

@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { readId3 } from '@/lib/id3';
 import { supabaseUrl } from '@/lib/supabase/config';
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -151,6 +152,9 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
   const [error, setError] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  // Number of files picked, and the label of the file being uploaded when several were picked.
+  const [count, setCount] = useState(0);
+  const [batch, setBatch] = useState<string | null>(null);
 
   async function createTusUpload(file: File, storagePath: string, token: string) {
     const projectRef = projectRefFromUrl();
@@ -253,6 +257,137 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     setUploadStatus('اكتمل رفع الملف. جارٍ حفظ بياناته...');
   }
 
+  type Job = {
+    title: string;
+    artist: string;
+    description: string;
+    category: string;
+    tags: string[];
+    mediaFile: File | null;
+    coverBlob: File | Blob | null;
+  };
+
+  // Uploads one file and records it. Throws when any step fails.
+  async function saveOne({ title, artist, description, category, tags, mediaFile, coverBlob: chosenCover }: Job) {
+    const isVideo = mediaFile ? mediaFile.type.startsWith('video/') : Boolean(editing?.mime_type?.startsWith('video/'));
+    const mediaAnalysis = mediaFile ? (isVideo ? await analyzeVideo(mediaFile) : await analyzeAudio(mediaFile)) : null;
+    const generatedThumbnail = mediaAnalysis && isVideo && 'thumbnail' in mediaAnalysis ? mediaAnalysis.thumbnail : null;
+    const waveform = mediaAnalysis && !isVideo && 'waveform' in mediaAnalysis ? mediaAnalysis.waveform : null;
+    const duration = mediaAnalysis?.duration ?? null;
+
+    const extension = mediaFile ? extensionByMime[mediaFile.type] ?? 'media' : '';
+    const storagePath = mediaFile ? getOrCreateStoragePath(userId, mediaFile, extension) : editing!.storage_path;
+    if (mediaFile) await uploadResumable(mediaFile, storagePath);
+
+    let coverPath: string | null = editing?.cover_path ?? null;
+    let uploadedCoverPath: string | null = null;
+    const coverBlob: File | Blob | null = chosenCover ?? generatedThumbnail;
+    if (coverBlob) {
+      setUploadStatus('تم رفع الملف. جارٍ رفع الغلاف...');
+      const coverExt = coverBlob.type === 'image/png' ? 'png' : coverBlob.type === 'image/webp' ? 'webp' : 'jpg';
+      uploadedCoverPath = `${userId}/${crypto.randomUUID()}.${coverExt}`;
+      const { error: coverError } = await supabase.storage.from('covers').upload(uploadedCoverPath, coverBlob, {
+        cacheControl: '3600', contentType: coverBlob.type || 'image/jpeg', upsert: false,
+      });
+      if (!coverError) coverPath = uploadedCoverPath;
+    }
+
+    const now = new Date().toISOString();
+    setUploadStatus('جارٍ تسجيل المحتوى...');
+    const values = {
+      title,
+      artist: artist || null,
+      description: description || null,
+      category: category || null,
+      tags,
+      cover_path: coverPath,
+      ...(mediaFile ? {
+        duration_seconds: duration,
+        waveform,
+        storage_path: storagePath,
+        mime_type: mediaFile.type,
+        file_size: mediaFile.size,
+      } : {}),
+      status: isAdmin ? 'published' : 'pending',
+      published_at: isAdmin ? now : null,
+      ...(editing ? { rejection_reason: null, updated_at: now } : {}),
+    };
+    const result = editing
+      ? await supabase.from('tracks').update(values).eq('id', editing.id).eq('owner_id', userId).select('id').single()
+      : await supabase.from('tracks').insert({ ...values, owner_id: userId, slug: slugify(title) });
+
+    if (result.error) {
+      if (mediaFile) await supabase.storage.from('audio').remove([storagePath]);
+      if (uploadedCoverPath) await supabase.storage.from('covers').remove([uploadedCoverPath]);
+      throw new Error('track_save_failed');
+    }
+
+    if (editing && (mediaFile || coverPath !== editing.cover_path)) {
+      await fetch('/api/tracks/cleanup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trackId: editing.id,
+          audioPath: mediaFile ? editing.storage_path : null,
+          coverPath: coverPath !== editing.cover_path ? editing.cover_path : null,
+        }),
+      }).catch(() => undefined);
+    }
+    if (mediaFile) clearResumeState(userId, mediaFile);
+  }
+
+  type Shared = { artist: string; description: string; category: string; tags: string[]; cover: File | null };
+
+  // Uploads several files one after another. Title, artist and cover come from each file's own tag.
+  async function saveMany(files: File[], shared: Shared) {
+    const usable = files.filter((file) => supportedMimeTypes.has(file.type) && file.size <= MAX_FILE_SIZE);
+    const failed = files.filter((file) => !usable.includes(file)).map((file) => file.name);
+    if (!usable.length) {
+      setUploadStatus(null);
+      setError('لا يوجد بين الملفات المختارة ملف مدعوم وأقل من 50 ميجابايت.');
+      return;
+    }
+
+    setBusy(true);
+    let done = 0;
+    for (let index = 0; index < usable.length; index += 1) {
+      const file = usable[index];
+      setBatch(`ملف ${index + 1} من ${usable.length}`);
+      setUploadProgress(0);
+      setUploadStatus('جاري تجهيز الملف...');
+      try {
+        const tag = await readId3(file).catch(() => null);
+        const fromName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        let title = (tag?.title || fromName).slice(0, 120);
+        if (title.length < 2) title = 'نشيد بدون عنوان';
+        const picture = tag?.picture && tag.picture.data.byteLength <= MAX_COVER_SIZE
+          ? new Blob([tag.picture.data as BlobPart], { type: tag.picture.mime })
+          : null;
+        await saveOne({
+          title,
+          artist: shared.artist || tag?.artist || '',
+          description: shared.description,
+          category: shared.category,
+          tags: shared.tags,
+          mediaFile: file,
+          coverBlob: shared.cover ?? picture,
+        });
+        done += 1;
+      } catch {
+        failed.push(file.name);
+      }
+    }
+    setBatch(null);
+
+    if (!failed.length) {
+      window.location.href = '/my-tracks?uploaded=1';
+      return;
+    }
+    setBusy(false);
+    setUploadStatus(null);
+    setError(`تم رفع ${done} من ${files.length}. تعذّر رفع: ${failed.join('، ')}. اختر هذه الملفات مرة أخرى لإعادة المحاولة.`);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -260,91 +395,34 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     setUploadStatus('جاري تجهيز الملف...');
 
     const form = new FormData(event.currentTarget);
-    const title = String(form.get('title') ?? '').trim();
     const artist = String(form.get('artist') ?? '').trim().slice(0, 120);
     const description = String(form.get('description') ?? '').trim();
     const category = String(form.get('category') ?? '').trim();
     const tags = String(form.get('tags') ?? '').split(/[,،]/).map((tag) => tag.trim()).filter(Boolean).slice(0, 12);
-    const file = form.get('media');
+    const files = form.getAll('media').filter((item): item is File => item instanceof File && item.size > 0);
     const coverInput = form.get('cover');
+    const cover = coverInput instanceof File && coverInput.size > 0 ? coverInput : null;
 
-    if (title.length < 2 || title.length > 120) return setError('العنوان يجب أن يكون بين حرفين و120 حرفًا.');
     if (description.length > 2000) return setError('الوصف طويل جدًا.');
-    const mediaFile = file instanceof File && file.size > 0 ? file : null;
-    if (!editing && !mediaFile) return setError('اختر ملفًا صوتيًا أو فيديو.');
-    if (mediaFile && !supportedMimeTypes.has(mediaFile.type)) return setError('نوع الملف غير مدعوم. استخدم ملفًا صوتيًا أو MP4 أو WebM أو MOV.');
-    if (mediaFile && mediaFile.size > MAX_FILE_SIZE) return setError('حجم الملف يجب ألا يتجاوز 50 ميجابايت.');
-    if (coverInput instanceof File && coverInput.size > 0 && (!coverTypes.has(coverInput.type) || coverInput.size > MAX_COVER_SIZE)) {
+    if (cover && (!coverTypes.has(cover.type) || cover.size > MAX_COVER_SIZE)) {
       return setError('الغلاف يجب أن يكون JPG أو PNG أو WebP وأقل من 5 ميجابايت.');
     }
 
+    if (!editing && files.length > 1) {
+      await saveMany(files, { artist, description, category, tags, cover });
+      return;
+    }
+
+    const title = String(form.get('title') ?? '').trim();
+    const mediaFile = files[0] ?? null;
+    if (title.length < 2 || title.length > 120) return setError('العنوان يجب أن يكون بين حرفين و120 حرفًا.');
+    if (!editing && !mediaFile) return setError('اختر ملفًا صوتيًا أو فيديو.');
+    if (mediaFile && !supportedMimeTypes.has(mediaFile.type)) return setError('نوع الملف غير مدعوم. استخدم ملفًا صوتيًا أو MP4 أو WebM أو MOV.');
+    if (mediaFile && mediaFile.size > MAX_FILE_SIZE) return setError('حجم الملف يجب ألا يتجاوز 50 ميجابايت.');
+
     setBusy(true);
     try {
-      const isVideo = mediaFile ? mediaFile.type.startsWith('video/') : Boolean(editing?.mime_type?.startsWith('video/'));
-      const mediaAnalysis = mediaFile ? (isVideo ? await analyzeVideo(mediaFile) : await analyzeAudio(mediaFile)) : null;
-      const generatedThumbnail = mediaAnalysis && isVideo && 'thumbnail' in mediaAnalysis ? mediaAnalysis.thumbnail : null;
-      const waveform = mediaAnalysis && !isVideo && 'waveform' in mediaAnalysis ? mediaAnalysis.waveform : null;
-      const duration = mediaAnalysis?.duration ?? null;
-
-      const extension = mediaFile ? extensionByMime[mediaFile.type] ?? 'media' : '';
-      const storagePath = mediaFile ? getOrCreateStoragePath(userId, mediaFile, extension) : editing!.storage_path;
-      if (mediaFile) await uploadResumable(mediaFile, storagePath);
-
-      let coverPath: string | null = editing?.cover_path ?? null;
-      let uploadedCoverPath: string | null = null;
-      const coverBlob: File | Blob | null = coverInput instanceof File && coverInput.size > 0 ? coverInput : generatedThumbnail;
-      if (coverBlob) {
-        setUploadStatus('تم رفع الملف. جارٍ رفع الغلاف...');
-        const coverExt = coverBlob.type === 'image/png' ? 'png' : coverBlob.type === 'image/webp' ? 'webp' : 'jpg';
-        uploadedCoverPath = `${userId}/${crypto.randomUUID()}.${coverExt}`;
-        const { error: coverError } = await supabase.storage.from('covers').upload(uploadedCoverPath, coverBlob, {
-          cacheControl: '3600', contentType: coverBlob.type || 'image/jpeg', upsert: false,
-        });
-        if (!coverError) coverPath = uploadedCoverPath;
-      }
-
-      const now = new Date().toISOString();
-      setUploadStatus('جارٍ تسجيل المحتوى...');
-      const values = {
-        title,
-        artist: artist || null,
-        description: description || null,
-        category: category || null,
-        tags,
-        cover_path: coverPath,
-        ...(mediaFile ? {
-          duration_seconds: duration,
-          waveform,
-          storage_path: storagePath,
-          mime_type: mediaFile.type,
-          file_size: mediaFile.size,
-        } : {}),
-        status: isAdmin ? 'published' : 'pending',
-        published_at: isAdmin ? now : null,
-        ...(editing ? { rejection_reason: null, updated_at: now } : {}),
-      };
-      const result = editing
-        ? await supabase.from('tracks').update(values).eq('id', editing.id).eq('owner_id', userId).select('id').single()
-        : await supabase.from('tracks').insert({ ...values, owner_id: userId, slug: slugify(title) });
-
-      if (result.error) {
-        if (mediaFile) await supabase.storage.from('audio').remove([storagePath]);
-        if (uploadedCoverPath) await supabase.storage.from('covers').remove([uploadedCoverPath]);
-        throw new Error('track_save_failed');
-      }
-
-      if (editing && (mediaFile || coverPath !== editing.cover_path)) {
-        await fetch('/api/tracks/cleanup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            trackId: editing.id,
-            audioPath: mediaFile ? editing.storage_path : null,
-            coverPath: coverPath !== editing.cover_path ? editing.cover_path : null,
-          }),
-        }).catch(() => { /* Metadata was saved; cleanup is best effort. */ });
-      }
-      if (mediaFile) clearResumeState(userId, mediaFile);
+      await saveOne({ title, artist, description, category, tags, mediaFile, coverBlob: cover });
       window.location.href = editing ? '/my-tracks?edited=1' : '/my-tracks?uploaded=1';
     } catch {
       setError('تعذر حفظ الملف. إذا انقطع الاتصال أثناء الرفع، اختر الملف نفسه مرة أخرى لاستكماله.');
@@ -356,12 +434,16 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
   return (
     <form className="stack-form" onSubmit={handleSubmit}>
       {error ? <div className="form-alert">{error}</div> : null}
-      <label><span>العنوان</span><input name="title" defaultValue={editing?.title} required minLength={2} maxLength={120} placeholder="ما اسم هذا الملف؟" /></label>
+      {count > 1 ? (
+        <div className="form-alert form-success">اخترت {count} ملفات: العنوان والمنشد والغلاف تُقرأ من بيانات كل ملف، وإن لم توجد يُستخدم اسم الملف عنوانًا.</div>
+      ) : (
+        <label><span>العنوان</span><input name="title" defaultValue={editing?.title} required minLength={2} maxLength={120} placeholder="ما اسم هذا الملف؟" /></label>
+      )}
       <label><span>المنشد</span><input name="artist" defaultValue={editing?.artist ?? ''} maxLength={120} placeholder="اسم المنشد أو الفرقة (اختياري)" /></label>
       <label>
         <span>{editing ? 'تغيير الملف الصوتي أو الفيديو (اختياري)' : 'الملف الصوتي أو الفيديو'}</span>
-        <input name="media" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime" required={!editing} />
-        <small>{editing ? 'اتركه فارغًا للاحتفاظ بالملف الحالي. ' : ''}الحد الأقصى 50 ميجابايت.</small>
+        <input name="media" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime" required={!editing} multiple={!editing} onChange={(event) => setCount(event.currentTarget.files?.length ?? 0)} />
+        <small>{editing ? 'اتركه فارغًا للاحتفاظ بالملف الحالي. ' : 'يمكنك اختيار عدة ملفات مرة واحدة. '}الحد الأقصى 50 ميجابايت للملف.</small>
       </label>
       <details>
         <summary>تفاصيل إضافية (اختيارية)</summary>
@@ -374,7 +456,7 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
       </details>
       {busy || uploadStatus ? (
         <div className="upload-progress-box" aria-live="polite">
-          <div className="upload-progress-copy"><strong>{uploadStatus || 'جاري الرفع...'}</strong><span>{uploadProgress}%</span></div>
+          <div className="upload-progress-copy"><strong>{batch ? `${batch} — ` : ''}{uploadStatus || 'جاري الرفع...'}</strong><span>{uploadProgress}%</span></div>
           <div className="upload-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }} /></div>
         </div>
       ) : null}
