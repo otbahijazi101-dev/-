@@ -13,7 +13,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const catalog = await getCatalog();
   const track = catalog.tracks.find((item) => item.id === id);
-  return listenerMetadata(catalog.siteName, track?.title, `/track/${id}`);
+  // A shared link shows the track's own cover when it has one.
+  return listenerMetadata(catalog.siteName, track?.title, `/track/${id}`, track?.cover ? `/api/tracks/${id}/cover` : undefined);
 }
 
 // A shared track link opens the app with that track offered at the top.

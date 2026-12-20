@@ -1,14 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import { library, toggleFav } from '@/lib/listener/library';
 import { downloadTrack } from '@/lib/listener/offline';
-import { currentTrack, cycleRepeat, next, player, previous, seek, toggle, toggleShuffle } from '@/lib/listener/player';
+import { currentTrack, cycleRepeat, next, player, previous, seek, setSleep, toggle, toggleShuffle } from '@/lib/listener/player';
+import { sleepMinutesLeft } from '@/lib/listener/queue';
 import { useStore } from '@/lib/listener/store';
 import type { Track } from '@/lib/listener/types';
 import { Cover } from './cover';
 import {
-  CheckIcon, ChevronDownIcon, DownloadIcon, HeartIcon, ListAddIcon, MoreIcon, NextIcon, PauseIcon, PlayIcon,
-  PrevIcon, RepeatIcon, ShareIcon, ShuffleIcon,
+  CheckIcon, ChevronDownIcon, ClockIcon, DownloadIcon, HeartIcon, ListAddIcon, MoreIcon, NextIcon, PauseIcon, PlayIcon,
+  PrevIcon, RepeatIcon, ShareIcon, ShuffleIcon, TrashIcon,
 } from './icons';
 import { useBackLayer } from './layers';
 import { toast } from './toast';
@@ -40,6 +42,10 @@ export function NowPlaying({ open, onClose, onMore, onAddToPlaylist, onShare }: 
 
   const visible = open && Boolean(track);
   useBackLayer(visible, onClose);
+  const sleepAt = useStore(player, (state) => state.sleepAt);
+  const sleepAfterTrack = useStore(player, (state) => state.sleepAfterTrack);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  useBackLayer(sleepOpen, () => setSleepOpen(false));
 
   if (!track) return null;
 
@@ -48,6 +54,16 @@ export function NowPlaying({ open, onClose, onMore, onAddToPlaylist, onShare }: 
     if (progress >= 0) return;
     const done = await downloadTrack(track);
     toast(done ? 'تم الحفظ، يعمل الآن بدون إنترنت' : 'تعذّر الحفظ، حاول مع اتصال أفضل');
+  };
+
+  const sleepLeft = sleepMinutesLeft(sleepAt, Date.now());
+  const sleepOn = sleepAfterTrack || sleepLeft > 0;
+  const chooseSleep = (choice: number | 'track' | null) => {
+    setSleep(choice);
+    toast(choice === null
+      ? 'أُلغي مؤقّت النوم'
+      : choice === 'track' ? 'سيتوقف التشغيل عند نهاية هذا النشيد' : `سيتوقف التشغيل بعد ${choice} دقيقة`);
+    window.history.back();
   };
 
   const note = error === 'offline'
@@ -115,7 +131,33 @@ export function NowPlaying({ open, onClose, onMore, onAddToPlaylist, onShare }: 
         <button type="button" className="np-action" onClick={() => onShare(track)}>
           <ShareIcon size={18} /><span>مشاركة</span>
         </button>
+        <button type="button" className={`np-action${sleepOn ? ' is-on' : ''}`} onClick={() => setSleepOpen(true)} aria-label="مؤقّت النوم">
+          <ClockIcon size={18} /><span>{sleepAfterTrack ? 'آخر نشيد' : sleepLeft ? `${sleepLeft} د` : 'مؤقّت'}</span>
+        </button>
       </div>
+
+      {sleepOpen ? (
+        <div className="sheet-wrap">
+          <button type="button" className="sheet-backdrop" onClick={() => window.history.back()} aria-label="إغلاق" />
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="مؤقّت النوم">
+            <div className="sheet-head">
+              <span className="row-text">
+                <span className="row-title">مؤقّت النوم</span>
+                <span className="row-sub">
+                  {sleepAfterTrack ? 'سيتوقف التشغيل عند نهاية هذا النشيد' : sleepLeft ? `سيتوقف التشغيل بعد ${sleepLeft} دقيقة` : 'يوقف التشغيل تلقائيًا بعد المدة التي تختارها'}
+                </span>
+              </span>
+            </div>
+            <ul className="sheet-list">
+              {[15, 30, 60].map((minutes) => (
+                <li key={minutes}><button type="button" onClick={() => chooseSleep(minutes)}><ClockIcon size={20} />بعد {minutes} دقيقة</button></li>
+              ))}
+              <li><button type="button" onClick={() => chooseSleep('track')}><ClockIcon size={20} />عند نهاية هذا النشيد</button></li>
+              {sleepOn ? <li><button type="button" onClick={() => chooseSleep(null)}><TrashIcon size={20} />إلغاء المؤقّت</button></li> : null}
+            </ul>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

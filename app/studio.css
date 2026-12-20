@@ -174,3 +174,9 @@ input[type='file']::file-selector-button { margin-inline-end: 10px; min-height: 
 .video-lightbox-inner { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 8px; }
 .video-lightbox-close { align-self: flex-start; min-height: 44px; border: 0; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 700; background: var(--surface-2); color: var(--text); cursor: pointer; }
 .video-lightbox video, .video-player-expanded video { width: 100%; border-radius: 12px; background: #000; }
+
+.studio-sticky { position: sticky; bottom: 8px; }
+.check-list { display: flex; flex-direction: column; }
+.stack-form label.check-row, .check-row { min-height: 44px; display: flex; flex-direction: row; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+.check-row small { font-size: 12px; }
+.button:disabled { opacity: 0.45; cursor: default; }

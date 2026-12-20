@@ -13,7 +13,7 @@ export const LISTENER_VIEWPORT: Viewport = {
   ],
 };
 
-export function listenerMetadata(siteName: string, title?: string, path = '/'): Metadata {
+export function listenerMetadata(siteName: string, title?: string, path = '/', image = '/api/branding/icon/512'): Metadata {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://radio-rose-three.vercel.app';
   const heading = title ? `${title} | ${siteName}` : siteName;
   return {
@@ -36,9 +36,9 @@ export function listenerMetadata(siteName: string, title?: string, path = '/'): 
       description: DESCRIPTION,
       locale: 'ar_AR',
       url: path,
-      images: [{ url: '/api/branding/icon/512', width: 512, height: 512, alt: siteName }],
+      images: [{ url: image, width: 512, height: 512, alt: title ?? siteName }],
     },
-    twitter: { card: 'summary', title: heading, description: DESCRIPTION, images: ['/api/branding/icon/512'] },
+    twitter: { card: 'summary', title: heading, description: DESCRIPTION, images: [image] },
     appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: siteName },
   };
 }

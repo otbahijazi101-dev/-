@@ -111,7 +111,11 @@ export default async function AdminPage({
       <div className="container">
         <div className="dashboard-heading">
           <div><h1>لوحة الإدارة</h1><p>إدارة المنصة والمستخدمين ومراجعة الملفات الصوتية والفيديو.</p></div>
-          <Link className="button button-dark" href="/upload">رفع كأدمن</Link>
+          <div className="track-row-actions">
+            <Link className="button button-ghost" href="/admin/tracks">إدارة الأناشيد</Link>
+            <Link className="button button-ghost" href="/admin/lists">القوائم الرسمية</Link>
+            <Link className="button button-dark" href="/upload">رفع كأدمن</Link>
+          </div>
         </div>
 
         {action === 'published' ? <div className="form-alert form-success">تم اعتماد الملف ونشره.</div> : null}
