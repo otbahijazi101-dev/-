@@ -114,6 +114,7 @@ export default async function AdminPage({
           <div className="track-row-actions">
             <Link className="button button-ghost" href="/admin/tracks">إدارة الأناشيد</Link>
             <Link className="button button-ghost" href="/admin/lists">القوائم الرسمية</Link>
+            <Link className="button button-ghost" href="/admin/compress">ضغط الملفات</Link>
             <Link className="button button-dark" href="/upload">رفع كأدمن</Link>
           </div>
         </div>
