@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countsAsPlay, nextIndex, pickRandom, sleepMinutesLeft } from '../lib/listener/queue.ts';
+import { afterLoadFailure, countsAsPlay, nextIndex, pickRandom, queueFromSearch, sleepMinutesLeft } from '../lib/listener/queue.ts';
 
 test('next moves forward inside the list', () => {
   assert.equal(nextIndex(0, 3, 'off', false), 1);
@@ -58,4 +58,26 @@ test('a play counts after 30 seconds, or half of a short track', () => {
   assert.equal(countsAsPlay(9, 20), false);
   assert.equal(countsAsPlay(0, 0), false);
   assert.equal(countsAsPlay(31, Number.NaN), true);
+});
+
+test('a track that will not load is tried again once, then passed over when it came by itself', () => {
+  assert.equal(afterLoadFailure(0, true, true, 0), 'retry');
+  assert.equal(afterLoadFailure(0, true, false, 0), 'retry');
+  assert.equal(afterLoadFailure(1, true, true, 0), 'skip');
+  // A track the listener tapped stays on screen with its error.
+  assert.equal(afterLoadFailure(1, true, false, 0), 'stop');
+  // Three broken tracks in a row: stop instead of running through the whole list.
+  assert.equal(afterLoadFailure(1, true, true, 2), 'skip');
+  assert.equal(afterLoadFailure(1, true, true, 3), 'stop');
+  // Without a connection there is nothing to try.
+  assert.equal(afterLoadFailure(0, false, true, 0), 'stop');
+});
+
+test('playing from search results carries on into the rest of the list', () => {
+  const all = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(queueFromSearch(['d', 'b'], all), ['d', 'b', 'a', 'c', 'e']);
+  assert.deepEqual(queueFromSearch(['c'], all), ['c', 'a', 'b', 'd', 'e']);
+  // No search: the list itself, untouched.
+  assert.equal(queueFromSearch(all, all), all);
+  assert.deepEqual(queueFromSearch([], all), all);
 });

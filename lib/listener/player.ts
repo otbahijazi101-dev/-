@@ -3,7 +3,7 @@
 import { createStore } from './store';
 import { library, pushRecent } from './library';
 import { offlineUrl, streamUrl } from './offline';
-import { countsAsPlay, nextIndex, pickRandom, sleepMinutesLeft, type Repeat } from './queue';
+import { afterLoadFailure, countsAsPlay, nextIndex, pickRandom, sleepMinutesLeft, type Repeat } from './queue';
 import type { Track } from './types';
 
 export type { Repeat };
@@ -48,6 +48,11 @@ let albumName = 'سمّعني';
 let listened = 0;
 let lastTime = 0;
 let counted = false;
+// True when the current track started by itself after the one before it, not from a tap.
+let cameByItself = false;
+// Fresh attempts made at loading the current track, and tracks in a row that would not load.
+let attempts = 0;
+let failedInRow = 0;
 
 export function currentTrack(state: PlayerState = player.get()) {
   return state.index >= 0 ? state.queue[state.index] ?? null : null;
@@ -152,7 +157,7 @@ function element() {
   media.preload = 'auto';
   audio = media;
 
-  media.addEventListener('playing', () => player.set({ playing: true, buffering: false, error: null }));
+  media.addEventListener('playing', () => { failedInRow = 0; player.set({ playing: true, buffering: false, error: null }); });
   media.addEventListener('pause', () => { player.set({ playing: false }); saveResume(true); });
   media.addEventListener('waiting', () => player.set({ buffering: true }));
   media.addEventListener('canplay', () => player.set({ buffering: false }));
@@ -181,6 +186,18 @@ function element() {
   });
   media.addEventListener('error', () => {
     if (!media.getAttribute('src')) return;
+    const state = player.get();
+    const step = afterLoadFailure(attempts, navigator.onLine, cameByItself, failedInRow);
+    if (step === 'retry') {
+      attempts += 1;
+      load(state.index, state.pos, true);
+      return;
+    }
+    if (step === 'skip') {
+      failedInRow += 1;
+      advance(true, true);
+      return;
+    }
     player.set({ playing: false, buffering: false, error: navigator.onLine ? 'failed' : 'offline' });
   });
 
@@ -203,11 +220,13 @@ function element() {
   return media;
 }
 
-function load(index: number, startAt = 0) {
+// `fresh` asks the server again for the file's address instead of using the one this browser remembers.
+function load(index: number, startAt = 0, fresh = false) {
   const state = player.get();
   const track = state.queue[index];
   if (!track) return;
   const media = element();
+  if (!fresh) attempts = 0;
   player.set({ index, pos: startAt, dur: track.dur || 0, error: null, buffering: true });
   listened = 0;
   lastTime = startAt;
@@ -220,7 +239,7 @@ function load(index: number, startAt = 0) {
     return;
   }
 
-  media.src = sourceFor(track);
+  media.src = fresh ? `${streamUrl(track.id)}?fresh=${Date.now()}` : sourceFor(track);
   if (startAt > 0) {
     media.addEventListener('loadedmetadata', () => {
       try {
@@ -242,6 +261,8 @@ function load(index: number, startAt = 0) {
 export function playList(tracks: Track[], index: number, source: string, startAt = 0) {
   if (!tracks.length) return;
   played = [];
+  cameByItself = false;
+  failedInRow = 0;
   player.set({ queue: tracks, source });
   load(Math.max(0, Math.min(index, tracks.length - 1)), startAt);
 }
@@ -253,7 +274,7 @@ export function toggle(force?: boolean) {
   const shouldPlay = force ?? media.paused;
   if (!shouldPlay) { media.pause(); return; }
   clearDueSleep();
-  if (!media.getAttribute('src') || state.error) { load(state.index, state.pos); return; }
+  if (!media.getAttribute('src') || state.error) { cameByItself = false; failedInRow = 0; load(state.index, state.pos); return; }
   const started = media.play();
   if (started) started.catch(() => player.set({ playing: false }));
 }
@@ -285,21 +306,30 @@ export function setSleep(choice: number | 'track' | null) {
 
 // `auto` is true when the previous track finished by itself.
 export function next(auto = false) {
+  advance(auto, false);
+}
+
+// `passing` is true when the current track would not load and is being passed over.
+function advance(auto: boolean, passing: boolean) {
   const state = player.get();
   if (state.index < 0 || !state.queue.length) return;
-  if (auto && state.repeat === 'one') { load(state.index); return; }
+  cameByItself = auto;
+  if (!auto) failedInRow = 0;
+  // Repeating one track makes no sense for a track that cannot be played.
+  const repeat = passing && state.repeat === 'one' ? 'off' : state.repeat;
+  if (auto && repeat === 'one') { load(state.index); return; }
 
   let target: number | null;
-  if (state.shuffle) {
+  if (state.shuffle && state.queue.length > 1) {
     const pick = pickRandom(state.index, state.queue.length, played);
     if (pick.reset) played = [];
     target = pick.target;
   } else {
-    target = nextIndex(state.index, state.queue.length, state.repeat, auto);
+    target = nextIndex(state.index, state.queue.length, repeat, auto);
   }
-  if (target === null) {
+  if (target === null || (passing && target === state.index)) {
     audio?.pause();
-    player.set({ playing: false, pos: 0 });
+    player.set({ playing: false, buffering: false, pos: 0, error: passing ? 'failed' : null });
     return;
   }
   played.push(state.index);
@@ -310,6 +340,8 @@ export function previous() {
   const state = player.get();
   if (state.index < 0) return;
   if ((audio?.currentTime ?? 0) > 3) { seek(0); return; }
+  cameByItself = false;
+  failedInRow = 0;
   const last = played.pop();
   load(last ?? Math.max(0, state.index - 1));
 }
