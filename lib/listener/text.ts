@@ -34,3 +34,22 @@ export function formatBytes(bytes: number) {
   const mb = bytes / (1024 * 1024);
   return mb >= 10 ? `${Math.round(mb)} ميجا` : `${mb.toFixed(1)} ميجا`;
 }
+
+function arabicCount(count: number, one: string, two: string, few: string, many: string) {
+  if (count === 1) return one;
+  if (count === 2) return two;
+  return count >= 3 && count <= 10 ? `${count} ${few}` : `${count} ${many}`;
+}
+
+// A length of listening in words, to the minute: "ساعتان و15 دقيقة". Empty when nothing was heard.
+export function formatListened(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return 'أقل من دقيقة';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hoursText = arabicCount(hours, 'ساعة', 'ساعتان', 'ساعات', 'ساعة');
+  const minutesText = arabicCount(rest, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
+  if (!hours) return minutesText;
+  return rest ? `${hoursText} و${minutesText}` : hoursText;
+}
