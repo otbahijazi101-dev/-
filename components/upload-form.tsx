@@ -257,6 +257,12 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     setUploadStatus('اكتمل رفع الملف. جارٍ حفظ بياناته...');
   }
 
+  // True when a file of exactly this size is already on the site: the same file picked again.
+  async function alreadyUploaded(file: File) {
+    const { count } = await supabase.from('tracks').select('id', { count: 'exact', head: true }).eq('file_size', file.size);
+    return (count ?? 0) > 0;
+  }
+
   type Job = {
     title: string;
     artist: string;
@@ -350,12 +356,17 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
 
     setBusy(true);
     let done = 0;
+    const skipped: string[] = [];
     for (let index = 0; index < usable.length; index += 1) {
       const file = usable[index];
       setBatch(`ملف ${index + 1} من ${usable.length}`);
       setUploadProgress(0);
       setUploadStatus('جاري تجهيز الملف...');
       try {
+        if (await alreadyUploaded(file)) {
+          skipped.push(file.name);
+          continue;
+        }
         const tag = await readId3(file).catch(() => null);
         const fromName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
         let title = (tag?.title || fromName).slice(0, 120);
@@ -379,13 +390,16 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
     }
     setBatch(null);
 
-    if (!failed.length) {
+    if (!failed.length && !skipped.length) {
       window.location.href = '/my-tracks?uploaded=1';
       return;
     }
     setBusy(false);
     setUploadStatus(null);
-    setError(`تم رفع ${done} من ${files.length}. تعذّر رفع: ${failed.join('، ')}. اختر هذه الملفات مرة أخرى لإعادة المحاولة.`);
+    const notes = [`تم رفع ${done} من ${files.length}.`];
+    if (skipped.length) notes.push(`تخطّينا ${skipped.length} موجودة على الموقع من قبل: ${skipped.join('، ')}.`);
+    if (failed.length) notes.push(`تعذّر رفع: ${failed.join('، ')}. اختر هذه الملفات مرة أخرى لإعادة المحاولة.`);
+    setError(notes.join(' '));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -422,6 +436,12 @@ export function UploadForm({ userId, isAdmin, editing }: { userId: string; isAdm
 
     setBusy(true);
     try {
+      if (!editing && mediaFile && await alreadyUploaded(mediaFile)) {
+        setUploadStatus(null);
+        setError('هذا الملف موجود على الموقع من قبل، فلم يُرفع مرة أخرى.');
+        setBusy(false);
+        return;
+      }
       await saveOne({ title, artist, description, category, tags, mediaFile, coverBlob: cover });
       window.location.href = editing ? '/my-tracks?edited=1' : '/my-tracks?uploaded=1';
     } catch {

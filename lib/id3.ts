@@ -42,9 +42,9 @@ function decode(bytes: Uint8Array, encoding: number) {
   }
 }
 
-// Download sites often put their own address in the tag; that is not a title or an artist.
+// Download sites often put their own address or name in the tag; that is not a title or an artist.
 function looksLikeWebsite(value: string) {
-  return /https?:|www\.|\.(com|net|org|info|me|co|tv)\b/i.test(value);
+  return /https?:|www\.|\.(com|net|org|info|me|co|tv)\b|شبكة|موقع|منتدى|منتديات/i.test(value);
 }
 
 function text(body: Uint8Array) {
