@@ -6,11 +6,8 @@ export const LISTENER_VIEWPORT: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  colorScheme: 'dark light',
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#0E1A1B' },
-    { media: '(prefers-color-scheme: light)', color: '#F4F7F6' },
-  ],
+  colorScheme: 'dark',
+  themeColor: '#0A0805',
 };
 
 export function listenerMetadata(siteName: string, title?: string, path = '/', image = '/api/branding/icon/512'): Metadata {

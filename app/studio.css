@@ -1,51 +1,18 @@
 :root {
-  color-scheme: dark light;
-  --bg: #0E1A1B;
-  --surface: #16282A;
-  --surface-2: #1E3336;
-  --line: #2C4447;
-  --text: #EDF2EF;
-  --muted: #9FB3B0;
-  --accent: #E0B872;
-  --on-accent: #1A1408;
+  color-scheme: dark;
+  --bg: #0A0805;
+  --surface: #15110A;
+  --surface-2: #1F1A10;
+  --line: #3A3120;
+  --text: #F4EEDD;
+  --muted: #A99F86;
+  --accent: #E6BD55;
+  --on-accent: #1A1304;
   --warn: #F0A38F;
   --warn-bg: rgba(240, 163, 143, 0.12);
-  --ok-bg: rgba(224, 184, 114, 0.12);
+  --ok-bg: rgba(230, 189, 85, 0.12);
   --font: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --bg: #F4F7F6;
-    --surface: #FFFFFF;
-    --surface-2: #E9EFED;
-    --line: #CBD8D4;
-    --text: #13211F;
-    --muted: #566B67;
-    --accent: #1E6E68;
-    --on-accent: #FFFFFF;
-    --warn: #A6402A;
-    --warn-bg: rgba(166, 64, 42, 0.1);
-    --ok-bg: rgba(30, 110, 104, 0.1);
-  }
-}
-
-:root[data-theme='light'] {
-  color-scheme: light;
-  --bg: #F4F7F6;
-  --surface: #FFFFFF;
-  --surface-2: #E9EFED;
-  --line: #CBD8D4;
-  --text: #13211F;
-  --muted: #566B67;
-  --accent: #1E6E68;
-  --on-accent: #FFFFFF;
-  --warn: #A6402A;
-  --warn-bg: rgba(166, 64, 42, 0.1);
-  --ok-bg: rgba(30, 110, 104, 0.1);
-}
-
-:root[data-theme='dark'] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -73,6 +40,7 @@ video, img { max-width: 100%; }
 .studio-bar-top { max-width: 760px; min-height: 44px; margin: 0 auto; padding-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .studio-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-size: 18px; font-weight: 700; }
 .studio-brand svg { color: var(--accent); }
+.studio-brand img { display: block; }
 .studio-tabs { max-width: 760px; margin: 0 auto; display: flex; gap: 4px; overflow-x: auto; }
 .studio-tabs a { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-bottom: 2px solid transparent; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: none; }
 .studio-tabs a.is-active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 700; }
