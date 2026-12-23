@@ -254,9 +254,9 @@ async function serveApp(request) {
 
 function offlineNotice() {
   const html = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لا يوجد اتصال</title>'
-    + '<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#0E1A1B;color:#EDF2EF;font-family:system-ui,sans-serif;text-align:center">'
-    + '<h1 style="margin:0;font-size:20px">لا يوجد اتصال بالإنترنت</h1><p style="margin:0;color:#9FB3B0">هذه الصفحة تحتاج اتصالًا. الأناشيد المحفوظة تعمل من التطبيق.</p>'
-    + '<a href="/" style="padding:12px 20px;border-radius:12px;background:#E0B872;color:#1A1408;font-weight:700;text-decoration:none">افتح الأناشيد</a></body></html>';
+    + '<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#0A0805;color:#F4EEDD;font-family:system-ui,sans-serif;text-align:center">'
+    + '<h1 style="margin:0;font-size:20px">لا يوجد اتصال بالإنترنت</h1><p style="margin:0;color:#A99F86">هذه الصفحة تحتاج اتصالًا. الأناشيد المحفوظة تعمل من التطبيق.</p>'
+    + '<a href="/" style="padding:12px 20px;border-radius:12px;background:#E6BD55;color:#1A1304;font-weight:700;text-decoration:none">افتح الأناشيد</a></body></html>';
   return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 

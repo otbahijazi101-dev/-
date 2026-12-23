@@ -52,13 +52,13 @@ function compactWaveform(value: unknown): number[] | null {
 }
 
 export const getCatalog = cache(async (): Promise<Catalog> => {
-  const empty: Catalog = { siteName: FALLBACK_SITE_NAME, tracks: [], lists: [] };
+  const empty: Catalog = { siteName: FALLBACK_SITE_NAME, logo: false, tracks: [], lists: [] };
   if (!isSupabaseConfigured) return empty;
 
   try {
     const supabase = createPublicSupabaseClient();
     const [settings, trackResult, playlistResult] = await Promise.all([
-      supabase.from('site_settings').select('site_name').eq('id', 1).maybeSingle(),
+      supabase.from('site_settings').select('site_name, logo_path').eq('id', 1).maybeSingle(),
       supabase.from('tracks')
         .select('id, title, artist, duration_seconds, waveform, cover_path, mime_type')
         .eq('status', 'published')
@@ -99,7 +99,12 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       }))
       .filter((list) => list.ids.length > 0);
 
-    return { siteName: settings.data?.site_name?.trim() || FALLBACK_SITE_NAME, tracks, lists };
+    return {
+      siteName: settings.data?.site_name?.trim() || FALLBACK_SITE_NAME,
+      logo: Boolean(settings.data?.logo_path?.startsWith('logos/')),
+      tracks,
+      lists,
+    };
   } catch {
     return empty;
   }

@@ -1,10 +1,10 @@
-import { WaveMark } from '@/components/listener/icons';
+import { BrandMark } from '@/components/listener/icons';
 import { StudioTabs, type StudioTab } from '@/components/studio-tabs';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 // Top bar of the studio: the way back to the listener app, the studio sections and sign-out.
-export async function StudioNav({ siteName }: { siteName: string }) {
+export async function StudioNav({ siteName, logo }: { siteName: string; logo: boolean }) {
   let signedIn = false;
   let isAdmin = false;
 
@@ -36,7 +36,7 @@ export async function StudioNav({ siteName }: { siteName: string }) {
   return (
     <header className="studio-bar">
       <div className="studio-bar-top">
-        <a className="studio-brand" href="/"><WaveMark size={22} />{siteName}</a>
+        <a className="studio-brand" href="/"><BrandMark logo={logo} size={logo ? 32 : 22} />{siteName}</a>
         {signedIn ? (
           <form action="/api/auth/logout" method="post">
             <button className="button button-ghost button-small" type="submit">خروج</button>

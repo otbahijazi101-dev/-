@@ -1,6 +1,7 @@
 import type { Track } from '@/lib/listener/types';
 
-const TINTS = ['#2B4A4E', '#4A3F2B', '#3A3350', '#2F4A38', '#4A2F36', '#2B3F52', '#4A442B'];
+// Warm, dark tiles that sit with the gold and black of the logo.
+const TINTS = ['#4A3A14', '#3B2A1A', '#3F3C1C', '#2B2925', '#33261C', '#45391F', '#35322B'];
 
 export function tintFor(id: string) {
   let hash = 0;

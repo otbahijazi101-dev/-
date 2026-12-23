@@ -36,12 +36,16 @@ export const PlusIcon = ({ size }: IconProps) => <Svg size={size} width={2.4}><p
 export const ClockIcon = ({ size }: IconProps) => <Svg size={size}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>;
 export const MusicIcon = ({ size }: IconProps) => <Svg size={size}><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></Svg>;
 export const TrashIcon = ({ size }: IconProps) => <Svg size={size}><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></Svg>;
-export const ContrastIcon = ({ size }: IconProps) => <Svg size={size}><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" /></Svg>;
 export const WaveMark = ({ size = 26 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" focusable="false">
     <path d="M5 11v6M10 7v14M15 10v8M20 5v18M25 12v4" />
   </svg>
 );
+// The site's own logo when the admin has set one, otherwise the wave mark.
+export const BrandMark = ({ logo, size = 26 }: { logo: boolean; size?: number }) => (logo
+  // eslint-disable-next-line @next/next/no-img-element
+  ? <img src="/api/branding/icon/192" width={size} height={size} alt="" />
+  : <WaveMark size={size} />);
 export const BarsIcon = ({ size = 18 }: IconProps) => (
   <svg className="eq" width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
     <path d="M3 7v4" /><path d="M7 4v10" /><path d="M11 6v6" /><path d="M15 8v2" />

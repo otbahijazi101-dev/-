@@ -13,9 +13,8 @@ import { hydratePlayer, playList, player, readResume, toggleShuffle, type Resume
 import { queueFromSearch } from '@/lib/listener/queue';
 import { useStore } from '@/lib/listener/store';
 import { foldArabic, formatTime } from '@/lib/listener/text';
-import { currentLook, hydrateTheme, setTheme } from '@/lib/listener/theme';
 import type { Catalog, Track } from '@/lib/listener/types';
-import { ContrastIcon, HeartIcon, MusicIcon, PlayIcon, SearchIcon, ShuffleIcon, WaveMark } from './icons';
+import { BrandMark, HeartIcon, MusicIcon, PlayIcon, SearchIcon, ShuffleIcon } from './icons';
 import { useBackLayer } from './layers';
 import { LibraryView, ListView, type InstallEvent, type View } from './library-view';
 import { MiniPlayer } from './mini-player';
@@ -42,7 +41,7 @@ export function ListenerApp({ catalog, focusId }: Props) {
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const started = useStore(player, (state) => state.index >= 0);
 
-  const { tracks, lists, siteName } = catalog;
+  const { tracks, lists, siteName, logo } = catalog;
   const byId = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const folded = useMemo(
     () => new Map(tracks.map((track) => [track.id, foldArabic(`${track.title} ${track.artist ?? ''}`)])),
@@ -56,7 +55,6 @@ export function ListenerApp({ catalog, focusId }: Props) {
       return;
     }
 
-    hydrateTheme();
     hydrateLibrary();
     hydrateListening();
     hydratePlayer(siteName);
@@ -117,12 +115,6 @@ export function ListenerApp({ catalog, focusId }: Props) {
     playList(results, Math.floor(Math.random() * results.length), ALL);
   };
 
-  const flipLook = () => {
-    const next = currentLook() === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    toast(next === 'dark' ? 'المظهر الغامق' : 'المظهر الفاتح');
-  };
-
   const goTab = (next: 'home' | 'library') => {
     setView(null);
     setTab(next);
@@ -157,11 +149,8 @@ export function ListenerApp({ catalog, focusId }: Props) {
         <div className="screen" hidden={tab !== 'home'}>
           <div className="page">
             <header className="brand">
-              <span className="brand-mark"><WaveMark /></span>
+              <span className="brand-mark"><BrandMark logo={logo} size={logo ? 40 : 26} /></span>
               <h1>{siteName}</h1>
-              <button type="button" className="icon-btn" onClick={flipLook} aria-label="تبديل المظهر بين الفاتح والغامق">
-                <ContrastIcon size={22} />
-              </button>
             </header>
             <label className="search">
               <SearchIcon size={18} />
