@@ -41,6 +41,8 @@ export const WaveMark = ({ size = 26 }: IconProps) => (
     <path d="M5 11v6M10 7v14M15 10v8M20 5v18M25 12v4" />
   </svg>
 );
+export const ContrastIcon = ({ size }: IconProps) => <Svg size={size}><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" /></Svg>;
+
 // The site's own logo when the admin has set one, otherwise the wave mark.
 export const BrandMark = ({ logo, size = 26 }: { logo: boolean; size?: number }) => (logo
   // eslint-disable-next-line @next/next/no-img-element
