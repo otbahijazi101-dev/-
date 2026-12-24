@@ -6,6 +6,7 @@ import { listening } from '@/lib/listener/listening';
 import { canSaveOffline, downloadTrack } from '@/lib/listener/offline';
 import { playList, player, toggleShuffle } from '@/lib/listener/player';
 import { useStore } from '@/lib/listener/store';
+import { setTheme, theme, type Look } from '@/lib/listener/theme';
 import { countLabel, formatBytes, formatListened } from '@/lib/listener/text';
 import type { Catalog, Track } from '@/lib/listener/types';
 import { tintFor } from './cover';
@@ -17,6 +18,8 @@ export type View =
   | { kind: 'favs' | 'downloads' | 'recent' }
   | { kind: 'playlist'; id: string }
   | { kind: 'ready'; id: string };
+
+const LOOKS: Array<[Look, string]> = [['dark', 'غامق'], ['light', 'فاتح']];
 
 export type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -44,6 +47,7 @@ export function LibraryView({ catalog, byId, onOpen, installEvent, onInstalled }
   const playlists = useStore(library, (state) => state.playlists);
   // Whole minutes, so the screen is redrawn once a minute and not on every tick of the player.
   const heardMinutes = useStore(listening, (state) => Math.floor(state.seconds / 60));
+  const look = useStore(theme, (state) => state.look);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
@@ -184,6 +188,20 @@ export function LibraryView({ catalog, byId, onOpen, installEvent, onInstalled }
         </button>
         {installEvent ? <button type="button" className="btn-ghost wide" onClick={install}>ثبّت التطبيق على الهاتف</button> : null}
         {iosHint ? <p className="hint">على الآيفون: اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، حتى تبقى الأناشيد المحفوظة على جهازك.</p> : null}
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <strong>المظهر</strong>
+          <small>اختيارك محفوظ على هذا الجهاز</small>
+        </div>
+        <div className="segmented" role="group" aria-label="المظهر">
+          {LOOKS.map(([value, label]) => (
+            <button key={value} type="button" className={look === value ? 'is-active' : ''} aria-pressed={look === value} onClick={() => setTheme(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </section>
 
       <a className="studio-link" href="/my-tracks">عندك نشيد تحب تنشره؟ <strong>ادخل الاستوديو</strong></a>

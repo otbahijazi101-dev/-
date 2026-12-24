@@ -13,6 +13,20 @@
   --font: 'Tajawal', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #FAF5E8;
+  --surface: #FFFFFF;
+  --line: #D3C5A3;
+  --text: #1C1608;
+  --muted: #655A41;
+  --accent: #86620C;
+  --on-accent: #FFFFFF;
+  --warn: #A6402A;
+  --warn-bg: rgba(166, 64, 42, 0.1);
+  --ok-bg: rgba(134, 98, 12, 0.1);
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body {

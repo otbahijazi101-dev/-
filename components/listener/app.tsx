@@ -10,11 +10,12 @@ import { PwaRegister } from '@/components/pwa-register';
 import { hydrateLibrary } from '@/lib/listener/library';
 import { hydrateListening } from '@/lib/listener/listening';
 import { hydratePlayer, playList, player, readResume, toggleShuffle, type Resume } from '@/lib/listener/player';
+import { hydrateTheme, setTheme, theme } from '@/lib/listener/theme';
 import { queueFromSearch } from '@/lib/listener/queue';
 import { useStore } from '@/lib/listener/store';
 import { foldArabic, formatTime } from '@/lib/listener/text';
 import type { Catalog, Track } from '@/lib/listener/types';
-import { BrandMark, HeartIcon, MusicIcon, PlayIcon, SearchIcon, ShuffleIcon } from './icons';
+import { BrandMark, ContrastIcon, HeartIcon, MusicIcon, PlayIcon, SearchIcon, ShuffleIcon } from './icons';
 import { useBackLayer } from './layers';
 import { LibraryView, ListView, type InstallEvent, type View } from './library-view';
 import { MiniPlayer } from './mini-player';
@@ -55,6 +56,7 @@ export function ListenerApp({ catalog, focusId }: Props) {
       return;
     }
 
+    hydrateTheme();
     hydrateLibrary();
     hydrateListening();
     hydratePlayer(siteName);
@@ -115,6 +117,12 @@ export function ListenerApp({ catalog, focusId }: Props) {
     playList(results, Math.floor(Math.random() * results.length), ALL);
   };
 
+  const flipLook = () => {
+    const next = theme.get().look === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    toast(next === 'dark' ? 'المظهر الغامق' : 'المظهر الفاتح');
+  };
+
   const goTab = (next: 'home' | 'library') => {
     setView(null);
     setTab(next);
@@ -151,6 +159,9 @@ export function ListenerApp({ catalog, focusId }: Props) {
             <header className="brand">
               <span className="brand-mark"><BrandMark logo={logo} size={logo ? 40 : 26} /></span>
               <h1>{siteName}</h1>
+              <button type="button" className="icon-btn" onClick={flipLook} aria-label="تبديل المظهر بين الغامق والفاتح">
+                <ContrastIcon size={22} />
+              </button>
             </header>
             <label className="search">
               <SearchIcon size={18} />
